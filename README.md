@@ -1,6 +1,6 @@
 # JasiriHub
 
-**Automate the busywork. Grow your business.**
+**Dare to automate**
 
 JasiriHub is a business automation project starting with WhatsApp customer enquiries and order capture for retail businesses. The initial pilot is a clothing shop. Each business will connect its **own WhatsApp Business number**; customer data and configuration will be isolated by tenant.
 
