@@ -21,7 +21,7 @@ function App() {
   return (
     <main id="home">
       <header className="site-header">
-        <a className="brand" href="#home" aria-label="JasiriHub home"><img src="/JasiriHub/jasirihub-logo.svg" alt="JasiriHub" /></a>
+        <a className="brand" href="#home" aria-label="Jasiri home"><img src="/JasiriHub/jasirihub-logo.svg" alt="Jasiri" /></a>
         <button className="menu-toggle" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? "✕" : "☰"}</button>
         <nav className={menuOpen ? "nav-links is-open" : "nav-links"} aria-label="Main navigation">
           <a href="#solutions" onClick={() => setMenuOpen(false)}>Solutions</a>
@@ -55,7 +55,7 @@ function App() {
       </section>
 
       <section className="intro-band">
-        <p>THE JASIRIHUB IDEA</p>
+        <p>THE JASIRI IDEA</p>
         <h2>Technology should make running a business feel <span>lighter.</span></h2>
         <div className="intro-copy">We design useful automations around the way your business already works—starting small, solving real problems and improving as you grow.</div>
       </section>
@@ -84,7 +84,7 @@ function App() {
       </section>
 
       <section className="contact-section" id="contact"><div className="contact-orb" /><p className="eyebrow">HAVE A WORKFLOW IN MIND?</p><h2>Let’s make your next workday <em>easier.</em></h2><p>Tell us what is taking too much time. We’ll help you find a smarter way to do it.</p><div className="contact-actions">{whatsappUrl && <a className="button button-light" href={whatsappUrl} target="_blank" rel="noreferrer">Start a WhatsApp conversation <span>↗</span></a>}{contactEmail && <a className="contact-email" href={`mailto:${contactEmail}`}>{contactEmail}</a>}{!whatsappUrl && !contactEmail && <span className="contact-pending">Contact details are being configured.</span>}</div></section>
-      <footer><a className="footer-brand" href="#home"><img src="/JasiriHub/jasirihub-logo.svg" alt="JasiriHub" /></a><p>Automate the busywork. Grow your business.</p><small>© {new Date().getFullYear()} JasiriHub. All rights reserved.</small></footer>
+      <footer><a className="footer-brand" href="#home"><img src="/JasiriHub/jasirihub-logo.svg" alt="Jasiri" /></a><p>Automate the busywork. Grow your business.</p><small>© {new Date().getFullYear()} JasiriHub. All rights reserved.</small></footer>
     </main>
   );
 }
