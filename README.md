@@ -1,0 +1,174 @@
+# JasiriHub
+
+**Automate the busywork. Grow your business.**
+
+JasiriHub is a business automation project starting with WhatsApp customer enquiries and order capture for retail businesses. The initial pilot is a clothing shop. Each business will connect its **own WhatsApp Business number**; customer data and configuration will be isolated by tenant.
+
+This repository currently contains the **Phase 1 foundation**. The website and API scaffold are present; authentication, tenant management, WhatsApp processing, orders and owner notifications are later-phase work and are not represented as completed features.
+
+## Repository structure
+
+```text
+JasiriHub/
+├── apps/
+│   ├── api/                 # FastAPI service and tests
+│   └── website/             # Public React + TypeScript website
+├── docs/
+│   └── TECHNICAL_SPEC.md    # Full architecture and five-phase plan
+├── .github/workflows/       # Continuous integration
+├── docker-compose.yml       # Local PostgreSQL
+└── .env.example             # Local API configuration template
+```
+
+## Prerequisites
+
+- Git
+- Python 3.11 or newer
+- Node.js 20 or newer (npm included)
+- Docker Desktop (optional for Phase 1; required when database-backed work begins)
+
+## 1. Clone the repository
+
+```bash
+git clone https://github.com/sheilabett/JasiriHub.git
+cd JasiriHub
+```
+
+## 2. Run the website
+
+```bash
+cd apps/website
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Open the local URL printed by Vite, normally http://localhost:5173.
+
+The website can run without contact details. Before publishing, edit `apps/website/.env.local`:
+
+```dotenv
+VITE_PUBLIC_WHATSAPP_NUMBER=2547XXXXXXXX
+VITE_PUBLIC_CONTACT_EMAIL=your-business-email@example.com
+```
+
+Use a real business-owned contact number and email. The WhatsApp value must contain digits only, including the country code. Do not put API secrets in Vite variables: `VITE_` values are public in the browser bundle.
+
+## 3. Run the API
+
+Open a second terminal at the repository root:
+
+```bash
+cp .env.example .env
+cd apps/api
+python -m venv .venv
+```
+
+Activate the virtual environment:
+
+**macOS/Linux**
+```bash
+source .venv/bin/activate
+```
+
+**Windows PowerShell**
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Install and start:
+
+```bash
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+- API health: http://localhost:8000/health
+- API documentation: http://localhost:8000/docs
+
+The current health endpoint confirms that the API process is running; it does not yet perform a database readiness check.
+
+## 4. Run the tests
+
+From `apps/api` with the virtual environment active:
+
+```bash
+python -m pytest -q
+```
+
+## 5. Build the website for deployment
+
+From `apps/website`:
+
+```bash
+npm run build
+npm run preview
+```
+
+The production build is written to `apps/website/dist/`.
+
+## 6. Start local PostgreSQL (optional in Phase 1)
+
+From the repository root, with Docker Desktop running:
+
+```bash
+docker compose up -d db
+docker compose ps
+```
+
+Stop it with:
+
+```bash
+docker compose down
+```
+
+To remove the local database volume as well (this permanently deletes local database data):
+
+```bash
+docker compose down -v
+```
+
+## 7. Push this project to GitHub
+
+If the GitHub repository is empty, from the repository root run:
+
+```bash
+git init
+git add .
+git status
+git commit -m "Build JasiriHub Phase 1 foundation"
+git branch -M main
+git remote add origin https://github.com/sheilabett/JasiriHub.git
+git push -u origin main
+```
+
+If `origin` already exists, do not add it again. Check it with `git remote -v`; if it points to the correct repository, run only:
+
+```bash
+git add .
+git commit -m "Improve JasiriHub Phase 1 foundation"
+git push -u origin main
+```
+
+GitHub authentication is handled by your configured Git credential manager or GitHub CLI. Never put a personal access token in the remote URL or commit it to the repository.
+
+## Phase 1 exit criteria
+
+- [ ] Website starts locally and is reviewed on desktop and mobile.
+- [ ] Real business contact details are configured before public launch.
+- [ ] API starts and `/health` returns HTTP 200.
+- [ ] API tests pass.
+- [ ] Website production build succeeds.
+- [ ] GitHub Actions passes on the pushed commit.
+- [ ] No `.env`, API key, Meta token or other secret is committed.
+
+## Next phases
+
+1. **Phase 1 — Foundation:** website, API shell, local tooling and CI.
+2. **Phase 2 — Business platform:** users, tenant isolation, roles, business profile and clothing catalogue.
+3. **Phase 3 — WhatsApp:** each tenant's own connected number, verified webhooks, durable messages and replies.
+4. **Phase 4 — Orders:** product/size/colour selection, stock validation, order confirmation, human handover, WhatsApp and email alerts.
+5. **Phase 5 — Production:** security, monitoring, recovery, pilot validation and SaaS readiness.
+
+See [`docs/TECHNICAL_SPEC.md`](docs/TECHNICAL_SPEC.md) for the detailed architecture, database model, API contracts, test strategy and phase acceptance criteria.
