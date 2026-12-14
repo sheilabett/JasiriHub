@@ -171,4 +171,4 @@ GitHub authentication is handled by your configured Git credential manager or Gi
 4. **Phase 4 — Orders:** product/size/colour selection, stock validation, order confirmation, human handover, WhatsApp and email alerts.
 5. **Phase 5 — Production:** security, monitoring, recovery, pilot validation and SaaS readiness.
 
-See [`docs/TECHNICAL_SPEC.md`](docs/TECHNICAL_SPEC.md) for the detailed architecture, database model, API contracts, test strategy and phase acceptance criteria.
+See [`docs/PROJECT_TRACKER.md`](docs/PROJECT_TRACKER.md) for the live delivery status, work items and acceptance evidence. See [`docs/TECHNICAL_SPEC.md`](docs/TECHNICAL_SPEC.md) for the detailed architecture, database model, API contracts and test strategy.
