@@ -14,7 +14,7 @@ const services = [
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const whatsappNumber = import.meta.env.VITE_PUBLIC_WHATSAPP_NUMBER?.replace(/\\D/g, "");
+  const whatsappNumber = import.meta.env.VITE_PUBLIC_WHATSAPP_NUMBER?.replace(/\D/g, "");
   const contactEmail = import.meta.env.VITE_PUBLIC_CONTACT_EMAIL;
   const whatsappUrl = whatsappNumber ? `https://wa.me/${whatsappNumber}` : undefined;
 
