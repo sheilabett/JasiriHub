@@ -8,7 +8,7 @@
 
 ## 1. Executive summary
 
-JasiriHub helps small businesses reduce manual customer-service and operational work. The first solution receives WhatsApp enquiries, answers approved FAQs, presents catalogue information, captures orders, confirms details and alerts the business owner or staff.
+JasiriHub helps small businesses reduce manual customer-service and operational work. The first solution receives WhatsApp enquiries, answers approved FAQs, uses the business's existing Meta catalogue where suitable, validates live stock and variant availability against a trusted inventory source, captures structured orders, confirms details and alerts the business owner or staff. JasiriHub complements WhatsApp's catalogue and shopping features; it does not aim to recreate basic catalogue browsing or cart functionality.
 
 Start as a **modular monolith** with clear module boundaries. Design for multiple tenants from the beginning so business data, users, WhatsApp numbers, integrations and settings remain isolated. Operate the first pilot as a managed service; productise repeatable capabilities later.
 
@@ -25,7 +25,7 @@ Start as a **modular monolith** with clear module boundaries. Design for multipl
 
 ### Goals
 - Receive WhatsApp messages through the official Meta WhatsApp Business Platform; each tenant connects its own number.
-- Answer configured FAQs and product questions using tenant catalogue data.
+- Answer configured FAQs and product questions using approved business data and, where suitable, the tenant's existing Meta catalogue.
 - Capture structured order details and request customer confirmation.
 - Persist conversations, messages and orders.
 - Alert configured owner/staff recipients about confirmed orders and human-handover requests.
@@ -169,8 +169,10 @@ Every tenant-owned record carries `tenant_id`. Tenant context comes from an auth
 - Define retention/deletion rules for customer messages and personal data.
 - Store access tokens in a secret manager or encrypted secret store, not plaintext business tables.
 
-### 6.3 Clothing catalogue
-Variants represent sellable stock combinations (for example, black jeans / size 32). Support size, colour, fit/style, SKU/barcode, optional images and variant-specific stock. Tenants can configure their size labels. Order lines snapshot the selected variant and price.
+### 6.3 Catalogue and clothing inventory boundary
+WhatsApp/Meta already provides customer-facing catalogue display and shopping capabilities. JasiriHub should reuse Meta catalogue/product messaging and cart features where suitable rather than rebuilding them as a competing catalogue experience. Before implementing product CRUD, decide how the pilot will map Meta catalogue items to trusted inventory records (for example, Meta catalogue sync/import plus JasiriHub stock, or a linked external inventory source). Avoid forcing the shop to maintain duplicate product descriptions and images.
+
+A catalogue listing is not proof of live stock. The trusted inventory source must own availability, price validation and stock movements. Variants represent sellable stock combinations (for example, black jeans / size 32). Support size, colour, fit/style, SKU/barcode and variant-specific stock. Tenants can configure size labels. Order lines snapshot the selected product, variant and price.
 
 ### 6.4 Order state machine
 `draft → awaiting_confirmation → confirmed → processing → ready → completed`
