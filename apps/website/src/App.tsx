@@ -84,7 +84,7 @@ function App() {
       </section>
 
       <section className="contact-section" id="contact"><div className="contact-orb" /><p className="eyebrow">HAVE A WORKFLOW IN MIND?</p><h2>Let’s make your next workday <em>easier.</em></h2><p>Tell us what is taking too much time. We’ll help you find a smarter way to do it.</p><div className="contact-actions">{whatsappUrl && <a className="button button-light" href={whatsappUrl} target="_blank" rel="noreferrer">Start a WhatsApp conversation <span>↗</span></a>}{contactEmail && <a className="contact-email" href={`mailto:${contactEmail}`}>{contactEmail}</a>}{!whatsappUrl && !contactEmail && <span className="contact-pending">Contact details are being configured.</span>}</div></section>
-      <footer><a className="footer-brand" href="#home"><img src="/JasiriHub/jasirihub-logo.svg" alt="JasiriHub" /></a><p>Automate the busywork. Grow your business.</p><small>© {new Date().getFullYear()} JasiriHub. All rights reserved.</small></footer>
+      <footer><a className="footer-brand" href="#home"><img src="/JasiriHub/jasirihub-logo.svg" alt="JasiriHub" /></a><p>Dare to automate</p><small>© {new Date().getFullYear()} JasiriHub. All rights reserved.</small></footer>
     </main>
   );
 }
