@@ -63,7 +63,7 @@ function App() {
         <section className="hero home-hero">
           <div className="hero-copy">
             <div className="eyebrow"><span className="eyebrow-dot" /> JASIRIHUB · DARE TO AUTOMATE</div>
-            <h1>Automate the busywork. <em>Grow your business.</em></h1>
+            <h1>Empowering Businesses Through <em>AI &amp; Automation</em></h1>
             <p className="hero-lead">We help ambitious businesses automate customer communication, sales, payments and repetitive operations using AI and intelligent workflows.</p>
             <div className="hero-actions"><a className="button button-primary" href="#/contact">Book a Free Consultation <span>↗</span></a><a className="quiet-link" href="#/services">Explore Our Solutions <span>↓</span></a></div>
             <div className="hero-proof"><span className="proof-icon">✓</span> Practical automation. Measurable impact. People in control.</div>
