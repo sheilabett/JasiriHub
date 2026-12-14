@@ -1,7 +1,7 @@
 # JasiriHub Project Tracker
 
-**Tracker version:** 1.0  
-**Updated:** 14 December 2026  
+**Tracker version:** 1.1  
+**Updated:** 15 December 2026  
 **Pilot:** One Kenyan clothing retailer  
 **Delivery approach:** Managed pilot first; productise repeatable workflows into SaaS.
 
@@ -55,6 +55,9 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | P1-08 | Responsive/content review | Ready | Review phone, tablet and desktop; inspect links and accessibility |
 | P1-09 | Secret/repository hygiene | In progress | Ensure no .env, credentials or customer data are tracked |
 | P1-10 | Deploy public website | Not started | Deploy after build, content and contact review |
+| P1-11 | Commit npm lockfile; CI uses `npm ci`; add lint/type checks, dependency and secret scanning | Ready | CI green with all gates (spec 24) |
+| P1-12 | Pass contact variables to Pages deploy; replace alert fallback on contact form | Ready | Live site shows real contact details; no developer message shown to visitors |
+| P1-13 | Reconcile website scope with docs (services, demonstrations, client-area page) | Ready | Client-area page does not imply a working portal |
 
 **Phase 1 exit gate:** API tests pass; website build succeeds; local API and website run; responsive review is recorded; CI passes; no secrets are tracked. Deployment is separate and requires approval after public contact details are ready.
 
@@ -72,6 +75,15 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | P2-07 | Product and variant inventory model | Not started | Size/colour/SKU and per-variant stock; price/stock validated server-side |
 | P2-08 | Audit trail and business profile | Not started | Sensitive changes attributed to actor and tenant |
 | P2-09 | Minimal operator dashboard | Not started | Owner can manage permitted business records |
+| P2-10 | Confirm Proposed decisions: payments (spec 18), inventory ownership (19), Meta route (20), languages (22) | Ready | Decisions recorded; spec items updated from Proposed to Decided |
+| P2-11 | Stock ledger, reservation, order sequences, delivery zones (spec 19) | Not started | Concurrency tests prove no oversell; reservation expiry job idempotent |
+| P2-12 | MFA, email verification, invitations, password reset, session reuse detection (spec 25) | Not started | Security tests pass; owners must use MFA |
+| P2-13 | Row-level security and tenant-context tests against RLS-enabled DB (spec 25) | Not started | Cross-tenant tests pass with RLS on |
+| P2-14 | API conventions: errors, pagination, idempotency, rate limits, OpenAPI in CI (spec 26) | Not started | Contract tests pass |
+| P2-15 | FAQ, business settings and bilingual content model (spec 22, 27.1) | Not started | English and Swahili content served by language |
+| P2-16 | Staging environment, deployment pipeline, rollback rehearsal, ADR for host/region (spec 24) | Not started | Staging deploys from main; rollback rehearsed |
+| P2-17 | Draft ToS, privacy policy, DPA; confirm controller/processor and ODPC position with counsel (spec 21) | Ready | Documents reviewed by counsel before pilot data is processed |
+| P2-18 | Confirm NFR targets with pilot shop and budget (spec 17) | Ready | NFR table marked Decided |
 
 ## Phase 3 — WhatsApp channel
 **Phase status: Not started.**
@@ -86,6 +98,10 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | P3-06 | Conversation, customer and message persistence | Not started | Tenant-scoped message history |
 | P3-07 | Outbound messaging adapter and delivery status | Not started | Provider errors/status persisted; bounded retry |
 | P3-08 | Deterministic FAQ/menu and human fallback | Not started | Works without an AI provider |
+| P3-09 | Message template lifecycle and service-window enforcement (spec 20) | Not started | Out-of-window send blocked without approved template |
+| P3-10 | Delivery status webhooks, opt-out handling, unsupported message types (spec 20, 22) | Not started | Statuses persisted; STOP respected; media gets polite handover reply |
+| P3-11 | Worker leasing, per-conversation ordering, parked-event inspection and replay (spec 27.2) | Not started | Failure and duplicate tests pass |
+| P3-12 | Token encryption, rotation and expiry alerts; number quality and limit monitoring (spec 20) | Not started | Revocation raises operator alert before sends fail |
 
 ## Phase 4 — Enquiry-to-order automation
 **Phase status: Not started.**
@@ -101,6 +117,10 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | P4-07 | Order status and human handover | Not started | Staff can take over; valid state transitions audited |
 | P4-08 | Optional AI intent extraction | Not started | Structured output only; invalid/low-confidence output cannot mutate business state |
 | P4-09 | End-to-end retail pilot tests | Not started | Enquiry → stock check → customer confirmation → order → owner alert |
+| P4-10 | Payment method/status recording and staff confirmation (spec 18) | Not started | Customer cannot confirm payment; refund-required flag on cancel |
+| P4-11 | Staff reply from dashboard and handover release (spec 26.1) | Not started | Staff can reply in window and hand back to assistant |
+| P4-12 | AI safeguards: prompt-injection tests, cost caps, evaluation set (≥100 examples), provider data terms (spec 23, 21.10) | Not started | Accuracy threshold met or AI stays disabled |
+| P4-13 | Abuse and fraud controls (spec 27.4) | Not started | Rate limits and approval rules tested |
 
 ## Phase 5 — Pilot hardening and SaaS readiness
 **Phase status: Not started.**
@@ -114,8 +134,14 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | P5-05 | Pilot onboarding and user acceptance | Not started | Shop owner signs off core workflows |
 | P5-06 | Per-tenant usage and cost metering | Not started | WhatsApp, email, hosting and AI cost per tenant measurable |
 | P5-07 | SaaS packaging and pricing validation | Not started | Pricing tested against actual pilot value and operating costs |
+| P5-08 | Meta business verification, Tech Provider status and Embedded Signup before second tenant (spec 20) | Not started | Second tenant onboarded without manual Meta setup |
+| P5-09 | Data subject request, retention and tenant offboarding procedures (spec 21, 27.3) | Not started | Export and erasure demonstrated |
+| P5-10 | Incident response, support process and status communication (spec 24) | Not started | Runbooks exercised once |
+| P5-11 | Penetration test or independent security review before launch | Not started | No unresolved critical/high findings |
+| P5-12 | Pilot pricing hypothesis and per-order cost report (spec 27.5) | Not started | Cost per conversation and order measurable |
 
 ## Immediate next actions
+0. Confirm the **Proposed** decisions in spec 17–22 (P2-10, P2-17, P2-18) — they change the data model.
 1. Complete Phase 1 verification: API tests, website build, responsive review, CI and secret scan.
 2. Define the clothing-shop pilot workflow and operating policies.
 3. Decide catalogue/inventory source of truth before building product CRUD.
