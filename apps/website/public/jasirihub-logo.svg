@@ -1,12 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 64" role="img" aria-labelledby="title">
-  <title id="title">JasiriHub</title>
-  <defs><linearGradient id="leaf" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#075b46"/><stop offset="1" stop-color="#b9a078"/></linearGradient></defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 64" role="img" aria-labelledby="title">
+  <title id="title">Jasiri</title>
+  <defs>
+    <linearGradient id="leaf" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#075b46"/><stop offset="1" stop-color="#b9a078"/>
+    </linearGradient>
+  </defs>
   <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M8 13v23c0 8 4 12 11 12 7 0 11-5 11-12V22" stroke="#075b46" stroke-width="7"/>
-    <path d="M30 22h19v27M49 22v27" stroke="#07845f" stroke-width="7"/>
-    <path d="M8 48c17 11 35 4 48-13L68 14" stroke="url(#leaf)" stroke-width="5"/>
+    <path d="M9 12v24c0 8 4 12 11 12 7 0 11-5 11-12V22" stroke="#075b46" stroke-width="7"/>
+    <path d="M9 49c17 9 35 3 48-14L68 14" stroke="url(#leaf)" stroke-width="5"/>
     <path d="M57 15h12v12" stroke="#b9a078" stroke-width="5"/>
-    <circle cx="8" cy="13" r="4" fill="#65bd55" stroke="none"/>
+    <circle cx="9" cy="12" r="4" fill="#b9a078" stroke="none"/>
   </g>
-  <text x="79" y="43" font-family="Inter, ui-sans-serif, Arial, sans-serif" font-size="29" font-weight="800" letter-spacing="-1.6" fill="#124b35">Jasiri<tspan fill="#168653">Hub</tspan></text>
+  <text x="82" y="44" font-family="Inter, ui-sans-serif, Arial, sans-serif" font-size="36" font-weight="800" letter-spacing="-1.8" fill="#075b46">Jasiri</text>
 </svg>
