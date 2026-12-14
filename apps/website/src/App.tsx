@@ -64,9 +64,13 @@ function App() {
           <div className="hero-copy">
             <div className="eyebrow"><span className="eyebrow-dot" /> JASIRIHUB · DARE TO AUTOMATE</div>
             <h1>Empowering Businesses Through <em>AI &amp; Automation</em></h1>
-            <p className="hero-lead">We help ambitious businesses automate customer communication, sales, payments and repetitive operations using AI and intelligent workflows.</p>
+            <p className="hero-lead">We unlock the potential of artificial intelligence to revolutionize your business operations—from strategy to full implementation.</p>
             <div className="hero-actions"><a className="button button-primary" href="#/contact">Book a Free Consultation <span>↗</span></a><a className="quiet-link" href="#/services">Explore Our Solutions <span>↓</span></a></div>
-            <div className="hero-proof"><span className="proof-icon">✓</span> Practical automation. Measurable impact. People in control.</div>
+            <div className="hero-highlights">
+              <article className="hero-highlight"><span className="highlight-icon">✳</span><div><strong>AI Consulting</strong><small>Expert guidance for successful AI implementation.</small></div></article>
+              <article className="hero-highlight"><span className="highlight-icon">↗</span><div><strong>Operational Efficiency</strong><small>Achieve greater efficiency and reduce manual errors.</small></div></article>
+              <article className="hero-highlight"><span className="highlight-icon">◎</span><div><strong>Custom Solutions</strong><small>Bespoke AI solutions for your unique business needs.</small></div></article>
+            </div>
           </div>
           <div className="hero-art" aria-label="Illustration of connected business workflows"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-core"><img src="/JasiriHub/jasirihub-logo.svg" alt=""/><strong>Dare to automate.</strong><small>People, process & technology</small></div><div className="art-card card-message"><span className="mini-icon">✳</span><div><b>Customer enquiry</b><small>Answered automatically</small></div><span className="status-dot"/></div><div className="art-card card-order"><span className="order-check">✓</span><div><b>Workflow complete</b><small>Your team is up to date</small></div></div><div className="art-tag"><span>↗</span> More time to grow</div></div>
           <div className="hero-bottom"><span>BUILT FOR AMBITIOUS BUSINESSES</span><span className="bottom-line"/><span>SMARTER WORK STARTS HERE</span></div>
