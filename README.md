@@ -50,7 +50,11 @@ The website can run without contact details. Before publishing, edit `apps/websi
 ```dotenv
 VITE_PUBLIC_WHATSAPP_NUMBER=2547XXXXXXXX
 VITE_PUBLIC_CONTACT_EMAIL=your-business-email@example.com
+VITE_API_BASE_URL=http://localhost:8000
+VITE_BASE_PATH=/
 ```
+
+With `VITE_API_BASE_URL` empty, the contact form shows a friendly "not available yet" message with direct contact details instead of submitting. For the published site, set the same three names as **repository variables** (Settings > Secrets and variables > Actions > Variables); the Pages workflow passes them to the build.
 
 Use a real business-owned contact number and email. The WhatsApp value must contain digits only, including the country code. Do not put API secrets in Vite variables: `VITE_` values are public in the browser bundle.
 
@@ -80,14 +84,37 @@ Install and start:
 
 ```bash
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
 - API health: http://localhost:8000/health
 - API documentation: http://localhost:8000/docs
 
-The current health endpoint confirms that the API process is running; it does not yet perform a database readiness check.
+- `/health` is liveness only. `/ready` checks the database (returns 503 if it is not configured or unreachable).
+- `POST /api/v1/enquiries` receives the website's consultation form. It is validated, rate-limited per IP (5/hour per process), protected by a honeypot field and stored in the `enquiries` table.
+
+### Database and enquiries
+
+With PostgreSQL running (section 6) and `DATABASE_URL` set in `.env`:
+
+```bash
+cd apps/api
+alembic upgrade head                 # create/upgrade tables
+python -m app.cli list               # read enquiries (until the Phase 2 dashboard exists)
+python -m app.cli mark <id> contacted
+```
+
+**Hosted database (Supabase):** the API runs as a limited role, `jasirihub_app`, which can only select, insert and update `enquiries`. Migrations use the admin login via `MIGRATION_DATABASE_URL`. After a migration adds a table the API needs, add it to `TABLES` in `apps/api/scripts/provision_app_role.py` and re-run:
+
+```bash
+cd apps/api
+MIGRATION_DATABASE_URL='<admin url>' APP_DB_PASSWORD='<new strong password>' python scripts/provision_app_role.py
+```
+
+Tests never use a real database; they ignore `DATABASE_URL`.
+
+Enquiries contain personal data (name, email, phone). Do not log or share them casually.
 
 ## 4. Run the tests
 
@@ -95,6 +122,7 @@ From `apps/api` with the virtual environment active:
 
 ```bash
 python -m pytest -q
+ruff check . && ruff format --check .
 ```
 
 ## 5. Build the website for deployment

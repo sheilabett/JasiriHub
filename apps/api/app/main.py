@@ -1,27 +1,15 @@
-from pathlib import Path
+import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import text
 
+from app.config import settings
+from app.db import get_engine
+from app.routers import enquiries
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+logging.basicConfig(level=settings.log_level.upper())
 
-
-class Settings(BaseSettings):
-    app_name: str = "JasiriHub API"
-    app_env: str = "local"
-    cors_origins: str = "http://localhost:5173"
-    log_level: str = "INFO"
-
-    model_config = SettingsConfigDict(
-        env_file=REPOSITORY_ROOT / ".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
-
-
-settings = Settings()
 app = FastAPI(
     title=settings.app_name,
     version="0.1.0",
@@ -36,6 +24,8 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID"],
 )
 
+app.include_router(enquiries.router)
+
 
 @app.get("/health", tags=["operations"])
 def health() -> dict[str, str]:
@@ -45,6 +35,18 @@ def health() -> dict[str, str]:
         "service": "jasirihub-api",
         "environment": settings.app_env,
     }
+
+
+@app.get("/ready", tags=["operations"])
+def ready(response: Response) -> dict[str, str]:
+    """Readiness endpoint: confirms the database is configured and reachable."""
+    try:
+        with get_engine().connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except Exception:
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {"status": "unavailable", "database": "unreachable"}
+    return {"status": "ready", "database": "ok"}
 
 
 @app.get("/", include_in_schema=False)

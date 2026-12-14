@@ -12,3 +12,5 @@ dist/
 coverage/
 .DS_Store
 *.pyc
+*.tsbuildinfo
+

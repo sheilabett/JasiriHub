@@ -1,6 +1,6 @@
 # JasiriHub Project Tracker
 
-**Tracker version:** 1.1  
+**Tracker version:** 1.2  
 **Updated:** 15 December 2026  
 **Pilot:** One Kenyan clothing retailer  
 **Delivery approach:** Managed pilot first; productise repeatable workflows into SaaS.
@@ -46,18 +46,18 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | ID | Work item | Status | Acceptance evidence / next action |
 |---|---|---|---|
 | P1-01 | React website scaffold and landing page | Done | Review locally on desktop and mobile |
-| P1-02 | Configure public contact details | Blocked | Obtain business-owned WhatsApp number and email |
+| P1-02 | Configure public contact details | In progress | Business WhatsApp number and email set as GitHub repo variables (not in code); visible on site after next Pages deploy |
 | P1-03 | FastAPI app and liveness endpoint | Done | Verify /health returns HTTP 200 locally |
-| P1-04 | API automated tests | In progress | Rerun pytest -q and retain result in CI/PR |
+| P1-04 | API automated tests | Done | pytest: 10 passing locally; CI green on commit de7ec28 (API + website jobs) |
 | P1-05 | Local PostgreSQL Compose service | Done | Start with Docker and verify healthy; no app DB integration claimed |
-| P1-06 | GitHub Actions CI workflow | In progress | Confirm workflow triggers and both jobs pass on main |
-| P1-07 | Website production build | In progress | Run npm install and npm run build |
+| P1-06 | GitHub Actions CI workflow | Done | CI run 49414796531 passed (api, website). Extended with lint, PostgreSQL migration check, `npm ci`, npm audit, gitleaks; confirm next run |
+| P1-07 | Website production build | Done | `npm run build` succeeds locally and in CI |
 | P1-08 | Responsive/content review | Ready | Review phone, tablet and desktop; inspect links and accessibility |
 | P1-09 | Secret/repository hygiene | In progress | Ensure no .env, credentials or customer data are tracked |
 | P1-10 | Deploy public website | Not started | Deploy after build, content and contact review |
-| P1-11 | Commit npm lockfile; CI uses `npm ci`; add lint/type checks, dependency and secret scanning | Ready | CI green with all gates (spec 24) |
-| P1-12 | Pass contact variables to Pages deploy; replace alert fallback on contact form | Ready | Live site shows real contact details; no developer message shown to visitors |
-| P1-13 | Reconcile website scope with docs (services, demonstrations, client-area page) | Ready | Client-area page does not imply a working portal |
+| P1-11 | Commit npm lockfile; CI uses `npm ci`; add lint/type checks, dependency and secret scanning | In progress | Lockfile committed, `npm ci`, ruff, npm audit, gitleaks and Dependabot added; confirm green CI run |
+| P1-12 | Pass contact variables to Pages deploy; replace alert fallback on contact form | In progress | Pages workflow passes repository variables; form uses own API with graceful fallback. Set the three repo variables and host the API to finish |
+| P1-13 | Reconcile website scope with docs (services, demonstrations, client-area page) | In progress | Client-area page already says coming soon; services/demos wording kept as written per owner decision |
 
 **Phase 1 exit gate:** API tests pass; website build succeeds; local API and website run; responsive review is recorded; CI passes; no secrets are tracked. Deployment is separate and requires approval after public contact details are ready.
 

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+const logoSrc = `${import.meta.env.BASE_URL}jasirihub-logo.svg`;
+
 const services = [
   { slug: "whatsapp-ai", number: "01", icon: "✳", title: "WhatsApp AI Automation", short: "Automate customer enquiries, order taking, bookings and follow-ups.", detail: "Turn everyday customer conversations into organised business workflows. Give customers quick answers, capture orders and bookings, and keep your team informed through your own WhatsApp Business number.", features: ["Instant answers to common customer questions", "Order and booking capture", "Follow-up reminders and staff handover", "Owner alerts and conversation visibility"] },
   { slug: "workflow-automation", number: "02", icon: "⌘", title: "Business Workflow Automation", short: "Connect spreadsheets, email, CRMs and business applications.", detail: "Reduce repetitive administration by connecting the tools your team already uses. We map the process, remove unnecessary manual steps and build workflows that move information reliably.", features: ["Spreadsheet and email automation", "CRM and business app integrations", "Approvals, notifications and task routing", "Reliable workflows with clear exception handling"] },
@@ -16,6 +18,8 @@ const demos = [
 function App() {
   const [route, setRoute] = useState(() => window.location.hash.replace(/^#\/?/, "") || "home");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [formState, setFormState] = useState<FormState>({ kind: "idle" });
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, "");
   const whatsappNumber = import.meta.env.VITE_PUBLIC_WHATSAPP_NUMBER?.replace(/\D/g, "");
   const contactEmail = import.meta.env.VITE_PUBLIC_CONTACT_EMAIL;
   const whatsappUrl = whatsappNumber ? `https://wa.me/${whatsappNumber}?text=Hi%2C%20I%20need%20business%20automation%20services.` : undefined;
@@ -26,19 +30,45 @@ function App() {
     return () => window.removeEventListener("hashchange", syncRoute);
   }, []);
 
-  const submitEnquiry = (event: React.FormEvent<HTMLFormElement>) => {
+  const submitEnquiry = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const body = [
-      `Business name: ${form.get("business")}`,
-      `Contact person: ${form.get("person")}`,
-      `Email: ${form.get("email")}`,
-      `WhatsApp number: ${form.get("phone")}`,
-      `Business type: ${form.get("type")}`,
-      `What they want to automate: ${form.get("needs")}`,
-    ].join("\n");
-    if (contactEmail) window.location.href = `mailto:${contactEmail}?subject=${encodeURIComponent("JasiriHub consultation request")}&body=${encodeURIComponent(body)}`;
-    else window.alert("The consultation form is ready. Please configure VITE_PUBLIC_CONTACT_EMAIL to receive enquiries.");
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const field = (name: string) => String(form.get(name) ?? "").trim();
+
+    if (!apiBaseUrl) {
+      setFormState({ kind: "unavailable" });
+      return;
+    }
+
+    setFormState({ kind: "sending" });
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/v1/enquiries`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          business_name: field("business"),
+          contact_person: field("person"),
+          email: field("email"),
+          phone: field("phone"),
+          business_type: field("type"),
+          needs: field("needs"),
+          website: field("website"),
+        }),
+      });
+      if (response.status === 202) {
+        formElement.reset();
+        setFormState({ kind: "sent" });
+      } else if (response.status === 422) {
+        setFormState({ kind: "error", message: "Please check your email address and phone number (for example +254700000000), then try again." });
+      } else if (response.status === 429) {
+        setFormState({ kind: "error", message: "You have sent several requests recently. Please try again later or contact us directly." });
+      } else {
+        setFormState({ kind: "error", message: "We could not send your request right now. Please try again or contact us directly." });
+      }
+    } catch {
+      setFormState({ kind: "error", message: "We could not reach the server. Please check your connection or contact us directly." });
+    }
   };
 
   const navLink = (path: string, label: string) => <a href={`#/${path}`} onClick={() => setMenuOpen(false)}>{label}</a>;
@@ -47,7 +77,7 @@ function App() {
   return (
     <main id="home">
       <header className="site-header">
-        <a className="brand" href="#/home" aria-label="JasiriHub home"><img src="/JasiriHub/jasirihub-logo.svg" alt="JasiriHub" /></a>
+        <a className="brand" href="#/home" aria-label="JasiriHub home"><img src={logoSrc} alt="JasiriHub" /></a>
         <button className="menu-toggle" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? "✕" : "☰"} <span>Menu</span></button>
         <nav className={menuOpen ? "nav-links is-open" : "nav-links"} aria-label="Main navigation">
           {navLink("home", "Home")}
@@ -72,7 +102,7 @@ function App() {
               <article className="hero-highlight"><span className="highlight-icon">◎</span><div><strong>Custom Solutions</strong><small>Bespoke AI solutions for your unique business needs.</small></div></article>
             </div>
           </div>
-          <div className="hero-art" aria-label="Illustration of connected business workflows"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-core"><img src="/JasiriHub/jasirihub-logo.svg" alt=""/><strong>Dare to automate.</strong><small>People, process & technology</small></div><div className="art-card card-message"><span className="mini-icon">✳</span><div><b>Customer enquiry</b><small>Answered automatically</small></div><span className="status-dot"/></div><div className="art-card card-order"><span className="order-check">✓</span><div><b>Workflow complete</b><small>Your team is up to date</small></div></div><div className="art-tag"><span>↗</span> More time to grow</div></div>
+          <div className="hero-art" aria-label="Illustration of connected business workflows"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-core"><img src={logoSrc} alt=""/><strong>Dare to automate.</strong><small>People, process & technology</small></div><div className="art-card card-message"><span className="mini-icon">✳</span><div><b>Customer enquiry</b><small>Answered automatically</small></div><span className="status-dot"/></div><div className="art-card card-order"><span className="order-check">✓</span><div><b>Workflow complete</b><small>Your team is up to date</small></div></div><div className="art-tag"><span>↗</span> More time to grow</div></div>
           <div className="hero-bottom"><span>BUILT FOR AMBITIOUS BUSINESSES</span><span className="bottom-line"/><span>SMARTER WORK STARTS HERE</span></div>
         </section>
 
@@ -81,7 +111,7 @@ function App() {
         <section className="approach-section"><div className="approach-inner"><div className="approach-heading"><p className="eyebrow">02 / HOW IT WORKS</p><h2>From busywork to <em>better work.</em></h2><p>A straightforward process, built around your goals and your team's day-to-day reality.</p></div><ol className="process-list"><li><span>01</span><div><h3>Tell us what takes too much time</h3><p>We listen to your goals and understand your current process.</p></div></li><li><span>02</span><div><h3>We identify opportunities</h3><p>We find the right tasks and handoffs to automate.</p></div></li><li><span>03</span><div><h3>We build and test your solution</h3><p>We validate the workflow against real business rules.</p></div></li><li><span>04</span><div><h3>We deploy and support</h3><p>We help you launch, learn and improve over time.</p></div></li></ol></div></section>
 
         <section className="section demos-section"><div className="section-topline"><span>03 / SEE IT IN ACTION</span><span>ILLUSTRATIVE DEMONSTRATIONS</span></div><div className="section-heading"><div><p className="eyebrow">DEMONSTRATIONS</p><h2>See what <em>automation can do.</em></h2></div><p>Explore sample workflows that show how everyday business tasks can become simpler and more connected.</p></div><div className="demo-grid">{demos.map(d=><article className="demo-card" key={d.number}><span className="demo-number">{d.number}</span><span className="demo-tag">{d.tag}</span><h3>{d.title}</h3><p>{d.description}</p><span className="demo-label">DEMONSTRATION · NOT A CLIENT CASE STUDY</span></article>)}</div></section>
-        <ContactSection whatsappUrl={whatsappUrl} email={contactEmail} onSubmit={submitEnquiry}/>
+        <ContactSection whatsappUrl={whatsappUrl} email={contactEmail} onSubmit={submitEnquiry} state={formState}/>
       </> : null}
 
       {route === "services" ? <section className="page-shell"><p className="eyebrow">JASIRIHUB SERVICES</p><h1>Automation that <em>moves you forward.</em></h1><p className="page-lead">Choose a service to explore how we can help your business work smarter.</p><div className="service-grid">{services.map(s=><article className="service-card" key={s.slug}><span className="service-number">{s.number}</span><div className="service-icon">{s.icon}</div><h3>{s.title}</h3><p>{s.short}</p><a href={`#/services/${s.slug}`}>View service <span>↗</span></a></article>)}</div></section> : null}
@@ -92,15 +122,25 @@ function App() {
 
       {route === "dashboard" ? <section className="page-shell dashboard-page"><p className="eyebrow">JASIRIHUB CLIENT AREA</p><div className="detail-icon">▦</div><h1>Your business, <em>in sync.</em></h1><p className="page-lead">The JasiriHub client dashboard is planned for a future release. It will give clients a secure place to view their connected workflows, activity and service information.</p><div className="dashboard-preview"><span>CLIENT DASHBOARD</span><strong>Coming soon</strong><p>Secure client access is not yet available. You can still contact us without creating an account.</p><a href="#/contact">Talk to our team ↗</a></div><a className="button button-primary" href="#/contact">Enquire about a solution</a></section> : null}
 
-      {route === "contact" ? <section className="page-shell contact-page"><p className="eyebrow">LET'S TALK</p><h1>Tell us what you'd like to <em>automate.</em></h1><p className="page-lead">No account needed. Share a little about your business and we'll get back to you.</p><ContactSection whatsappUrl={whatsappUrl} email={contactEmail} onSubmit={submitEnquiry}/></section> : null}
+      {route === "contact" ? <section className="page-shell contact-page"><p className="eyebrow">LET'S TALK</p><h1>Tell us what you'd like to <em>automate.</em></h1><p className="page-lead">No account needed. Share a little about your business and we'll get back to you.</p><ContactSection whatsappUrl={whatsappUrl} email={contactEmail} onSubmit={submitEnquiry} state={formState}/></section> : null}
 
-      <footer><a className="footer-brand" href="#/home"><img src="/JasiriHub/jasirihub-logo.svg" alt="JasiriHub"/></a><p>Dare to automate.</p><small>© {new Date().getFullYear()} JasiriHub. All rights reserved.</small></footer>
+      <footer><a className="footer-brand" href="#/home"><img src={logoSrc} alt="JasiriHub"/></a><p>Dare to automate.</p><small>© {new Date().getFullYear()} JasiriHub. All rights reserved.</small></footer>
     </main>
   );
 }
 
-function ContactSection({ whatsappUrl, email, onSubmit }: { whatsappUrl?: string; email?: string; onSubmit: (event: React.FormEvent<HTMLFormElement>) => void }) {
-  return <section className="contact-section" id="contact"><div className="contact-orb"/><div className="contact-inner"><div className="contact-copy"><p className="eyebrow">04 / START A CONVERSATION</p><h2>Ready to make work <em>work better?</em></h2><p>Tell us what is taking too much time. We'll help you find a smarter way to do it.</p><div className="contact-actions">{whatsappUrl ? <a className="button button-light" href={whatsappUrl} target="_blank" rel="noreferrer">Chat with us on WhatsApp ↗</a> : <span className="contact-pending">WhatsApp contact details are being configured.</span>}{email ? <a className="contact-email" href={`mailto:${email}`}>{email}</a> : null}</div></div><form className="consult-form" onSubmit={onSubmit}><h3>Book a free consultation</h3><label>Business name<input name="business" required placeholder="Your business name"/></label><label>Contact person<input name="person" required placeholder="Your name"/></label><div className="form-row"><label>Email<input name="email" type="email" required placeholder="you@example.com"/></label><label>WhatsApp number<input name="phone" type="tel" required placeholder="+254..."/></label></div><label>Type of business<input name="type" required placeholder="e.g. Retail, professional services"/></label><label>What would you like to automate?<textarea name="needs" required rows={4} placeholder="Tell us about the task or process..."/></label><button className="button button-light form-submit" type="submit">Send consultation request ↗</button><small>Your details are used to respond to your enquiry. No account is required.</small></form></div></section>;
+type FormState = { kind: "idle" } | { kind: "sending" } | { kind: "sent" } | { kind: "unavailable" } | { kind: "error"; message: string };
+
+function FormStatus({ state, email, whatsappUrl }: { state: FormState; email?: string; whatsappUrl?: string }) {
+  const direct = email || whatsappUrl ? <> You can also reach us {email ? <>at <a href={`mailto:${email}`}>{email}</a></> : null}{email && whatsappUrl ? " or " : null}{whatsappUrl ? <a href={whatsappUrl} target="_blank" rel="noreferrer">on WhatsApp</a> : null}.</> : null;
+  if (state.kind === "sent") return <p className="form-status form-status-ok" role="status">Thank you. We have received your request and will get back to you soon.</p>;
+  if (state.kind === "unavailable") return <p className="form-status form-status-error" role="alert">Online requests are not available yet.{direct ?? " Please check back soon."}</p>;
+  if (state.kind === "error") return <p className="form-status form-status-error" role="alert">{state.message}{direct}</p>;
+  return null;
+}
+
+function ContactSection({ whatsappUrl, email, onSubmit, state }: { whatsappUrl?: string; email?: string; onSubmit: (event: React.FormEvent<HTMLFormElement>) => void; state: FormState }) {
+  return <section className="contact-section" id="contact"><div className="contact-orb"/><div className="contact-inner"><div className="contact-copy"><p className="eyebrow">04 / START A CONVERSATION</p><h2>Ready to make work <em>work better?</em></h2><p>Tell us what is taking too much time. We'll help you find a smarter way to do it.</p><div className="contact-actions">{whatsappUrl ? <a className="button button-light" href={whatsappUrl} target="_blank" rel="noreferrer">Chat with us on WhatsApp ↗</a> : <span className="contact-pending">WhatsApp contact details are being configured.</span>}{email ? <a className="contact-email" href={`mailto:${email}`}>{email}</a> : null}</div></div><form className="consult-form" onSubmit={onSubmit}><h3>Book a free consultation</h3><div className="hp-field" aria-hidden="true"><label>Leave this field empty<input name="website" type="text" tabIndex={-1} autoComplete="off"/></label></div><label>Business name<input name="business" required maxLength={200} placeholder="Your business name"/></label><label>Contact person<input name="person" required placeholder="Your name"/></label><div className="form-row"><label>Email<input name="email" type="email" required placeholder="you@example.com"/></label><label>WhatsApp number<input name="phone" type="tel" required maxLength={25} placeholder="+254..."/></label></div><label>Type of business<input name="type" required placeholder="e.g. Retail, professional services"/></label><label>What would you like to automate?<textarea name="needs" required minLength={5} maxLength={3000} rows={4} placeholder="Tell us about the task or process..."/></label><FormStatus state={state} email={email} whatsappUrl={whatsappUrl}/><button className="button button-light form-submit" type="submit" disabled={state.kind === "sending"}>{state.kind === "sending" ? "Sending…" : "Send consultation request ↗"}</button><small>Your details are used to respond to your enquiry. No account is required.</small></form></div></section>;
 }
 
 export default App;

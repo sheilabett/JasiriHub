@@ -6,27 +6,73 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   api:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: jasirihub
+          POSTGRES_USER: jasirihub
+          POSTGRES_PASSWORD: jasirihub_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U jasirihub -d jasirihub"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    defaults:
+      run:
+        working-directory: apps/api
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: apps/api/requirements*.txt
       - name: Install API dependencies
-        run: pip install -r apps/api/requirements.txt
+        run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check . && ruff format --check .
       - name: Run API tests
-        run: cd apps/api && python -m pytest -q
+        run: python -m pytest -q
+      - name: Migrations apply to PostgreSQL (upgrade, downgrade, upgrade)
+        env:
+          DATABASE_URL: postgresql+psycopg://jasirihub:jasirihub_ci@localhost:5432/jasirihub
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
 
   website:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/website
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/website/package-lock.json
       - name: Install website dependencies
-        run: cd apps/website && npm install
+        run: npm ci
       - name: Build website
-        run: cd apps/website && npm run build
+        run: npm run build
+      - name: Dependency audit (production, high severity)
+        run: npm audit --omit=dev --audit-level=high
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan for committed secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
