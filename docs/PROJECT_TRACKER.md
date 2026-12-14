@@ -1,0 +1,129 @@
+# JasiriHub Project Tracker
+
+**Tracker version:** 1.0  
+**Updated:** 14 December 2026  
+**Pilot:** One Kenyan clothing retailer  
+**Delivery approach:** Managed pilot first; productise repeatable workflows into SaaS.
+
+This is the source-of-truth delivery tracker. Update status only when work and acceptance evidence exist in the repository or have been verified in the pilot.
+
+## Status definitions
+- **Done** — implemented and acceptance evidence recorded.
+- **In progress** — implementation has started but acceptance is incomplete.
+- **Ready** — scoped and ready to start.
+- **Blocked** — cannot proceed until a dependency or decision is resolved.
+- **Not started** — planned, no implementation yet.
+
+## Product boundary and current decisions
+1. Each business connects its own WhatsApp Business number; JasiriHub does not use one shared customer-facing number.
+2. Reuse Meta's WhatsApp catalogue, product messages and cart/shopping capabilities where suitable. Do not rebuild catalogue browsing or a basic cart as a paid JasiriHub feature.
+3. JasiriHub's differentiating layer is business automation: accurate stock/variant checks, FAQ and enquiry handling, structured order workflows, staff handover, owner/staff alerts, order tracking and operational reporting.
+4. Inventory/variant records still need a trusted source of truth. Phase 2 must decide whether to sync/import Meta catalogue data, maintain inventory in JasiriHub and link products, or use a hybrid. Catalogue display data is not automatically proof of live stock.
+5. AI is optional and advisory. Deterministic application logic owns stock, price, totals, permissions and order state.
+6. Owner/staff alerts require verified destinations and consent. WhatsApp template, service-window and pricing rules apply; email is not a policy workaround.
+7. Start with low-cost infrastructure and measure provider/AI costs before committing to paid services.
+
+## Current baseline
+| Area | Status | Evidence / notes |
+|---|---|---|
+| GitHub repository and main branch | Done | https://github.com/sheilabett/JasiriHub |
+| Public React + TypeScript + Vite website scaffold | Done | apps/website; contact values are environment-configured |
+| FastAPI service scaffold and liveness endpoint | Done | apps/api/app/main.py; /health is liveness-only |
+| API test scaffold | Done | apps/api/tests/test_health.py; previous local run reported 2 passing tests; rerun before release |
+| Local PostgreSQL Compose configuration | Done | docker-compose.yml; database integration is not implemented |
+| GitHub Actions workflow definition | Done | .github/workflows/ci.yml; current run status still needs checking |
+| Technical specification | Done | docs/TECHNICAL_SPEC.md |
+| Website local review and production build | In progress | Verify install, responsive layout and npm run build |
+| Real public contact details | Blocked | Business-owned WhatsApp number and contact email not yet configured |
+| Production deployment | Not started | No deployment evidence recorded |
+| Tenant/auth/catalogue/order/WhatsApp features | Not started | Phase 2 onward; not part of current scaffold |
+
+**Important:** This repository contains an engineering foundation, not a working WhatsApp automation product. Do not describe live WhatsApp, AI replies, order processing, stock sync, notifications, authentication or a production dashboard as implemented.
+
+## Phase 1 — Foundation and public presence
+**Phase status: In progress — scaffold exists; exit criteria not yet evidenced.**
+
+| ID | Work item | Status | Acceptance evidence / next action |
+|---|---|---|---|
+| P1-01 | React website scaffold and landing page | Done | Review locally on desktop and mobile |
+| P1-02 | Configure public contact details | Blocked | Obtain business-owned WhatsApp number and email |
+| P1-03 | FastAPI app and liveness endpoint | Done | Verify /health returns HTTP 200 locally |
+| P1-04 | API automated tests | In progress | Rerun pytest -q and retain result in CI/PR |
+| P1-05 | Local PostgreSQL Compose service | Done | Start with Docker and verify healthy; no app DB integration claimed |
+| P1-06 | GitHub Actions CI workflow | In progress | Confirm workflow triggers and both jobs pass on main |
+| P1-07 | Website production build | In progress | Run npm install and npm run build |
+| P1-08 | Responsive/content review | Ready | Review phone, tablet and desktop; inspect links and accessibility |
+| P1-09 | Secret/repository hygiene | In progress | Ensure no .env, credentials or customer data are tracked |
+| P1-10 | Deploy public website | Not started | Deploy after build, content and contact review |
+
+**Phase 1 exit gate:** API tests pass; website build succeeds; local API and website run; responsive review is recorded; CI passes; no secrets are tracked. Deployment is separate and requires approval after public contact details are ready.
+
+## Phase 2 — Tenant and business platform
+**Phase status: Not started.**
+
+| ID | Work item | Status | Acceptance criteria |
+|---|---|---|---|
+| P2-01 | Confirm pilot workflow and shop policies | Ready | Document products, sizes, colours, stock process, pickup/delivery, payment, cancellation and returns |
+| P2-02 | Decide catalogue/inventory source of truth | Ready | Decide Meta catalogue sync/import/linking vs JasiriHub-managed stock; avoid double entry |
+| P2-03 | SQLAlchemy models and Alembic migrations | Not started | Reproducible migrations and upgrade tests |
+| P2-04 | Tenant, user and membership model | Not started | Tenant-scoped records and membership roles |
+| P2-05 | Authentication and session lifecycle | Not started | Secure login, refresh, logout and password hashing |
+| P2-06 | Server-side role/tenant authorization | Not started | Cross-tenant and role-escalation tests pass |
+| P2-07 | Product and variant inventory model | Not started | Size/colour/SKU and per-variant stock; price/stock validated server-side |
+| P2-08 | Audit trail and business profile | Not started | Sensitive changes attributed to actor and tenant |
+| P2-09 | Minimal operator dashboard | Not started | Owner can manage permitted business records |
+
+## Phase 3 — WhatsApp channel
+**Phase status: Not started.**
+
+| ID | Work item | Status | Acceptance criteria |
+|---|---|---|---|
+| P3-01 | Verify current Meta onboarding route | Ready | Decide test number/manual pilot vs Embedded Signup using current Meta requirements |
+| P3-02 | Tenant-specific WhatsApp connection | Not started | Each tenant connects its own business number |
+| P3-03 | Secure webhook verification/signature validation | Not started | Invalid signatures rejected |
+| P3-04 | Map verified phone_number_id to tenant | Not started | No client-controlled tenant mapping; one active number maps to one tenant |
+| P3-05 | Durable inbound event inbox and deduplication | Not started | Duplicate webhook causes no duplicate side effect |
+| P3-06 | Conversation, customer and message persistence | Not started | Tenant-scoped message history |
+| P3-07 | Outbound messaging adapter and delivery status | Not started | Provider errors/status persisted; bounded retry |
+| P3-08 | Deterministic FAQ/menu and human fallback | Not started | Works without an AI provider |
+
+## Phase 4 — Enquiry-to-order automation
+**Phase status: Not started.**
+
+| ID | Work item | Status | Acceptance criteria |
+|---|---|---|---|
+| P4-01 | Product enquiry and variant lookup | Not started | Replies use trusted product/size/colour data |
+| P4-02 | Customer details and fulfilment capture | Not started | Required details validated |
+| P4-03 | Order draft and explicit customer confirmation | Not started | No confirmed order without customer confirmation |
+| P4-04 | Transactional stock reservation and price calculation | Not started | Concurrent orders cannot oversell; server calculates totals |
+| P4-05 | Owner/staff recipient verification and consent | Not started | Only verified, opted-in recipients enabled |
+| P4-06 | WhatsApp and email order alerts | Not started | Provider policy/template/service-window rules respected; attempts/status recorded |
+| P4-07 | Order status and human handover | Not started | Staff can take over; valid state transitions audited |
+| P4-08 | Optional AI intent extraction | Not started | Structured output only; invalid/low-confidence output cannot mutate business state |
+| P4-09 | End-to-end retail pilot tests | Not started | Enquiry → stock check → customer confirmation → order → owner alert |
+
+## Phase 5 — Pilot hardening and SaaS readiness
+**Phase status: Not started.**
+
+| ID | Work item | Status | Acceptance criteria |
+|---|---|---|---|
+| P5-01 | Security and privacy review | Not started | Tenant isolation, consent, retention and data deletion reviewed |
+| P5-02 | Monitoring, logging and operational runbooks | Not started | Failures observable; sensitive data redacted |
+| P5-03 | Backup and restore test | Not started | Successful restore demonstrated |
+| P5-04 | Load, resilience and recovery tests | Not started | Agreed performance and recovery targets met |
+| P5-05 | Pilot onboarding and user acceptance | Not started | Shop owner signs off core workflows |
+| P5-06 | Per-tenant usage and cost metering | Not started | WhatsApp, email, hosting and AI cost per tenant measurable |
+| P5-07 | SaaS packaging and pricing validation | Not started | Pricing tested against actual pilot value and operating costs |
+
+## Immediate next actions
+1. Complete Phase 1 verification: API tests, website build, responsive review, CI and secret scan.
+2. Define the clothing-shop pilot workflow and operating policies.
+3. Decide catalogue/inventory source of truth before building product CRUD.
+4. Then begin tenant/authentication and catalogue/inventory implementation.
+
+## Working agreement
+- Keep this file current in every meaningful implementation PR.
+- Link code changes and test evidence to tracker IDs (for example, P2-07).
+- Never mark work Done based only on a plan, mockup or unverified claim.
+- Prefer small vertical slices with tests over implementing every layer at once.
+- Reassess scope and operating cost before adding paid infrastructure or AI services.
