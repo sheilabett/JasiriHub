@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { useAction } from "../hooks";
 import { useSession } from "../auth/session";
 import { Button, ErrorNotice, Notice, TextField } from "../components/ui";
+import { href } from "../router";
 
 export function SignIn() {
   const { state, login, verifyMfa, cancelMfa } = useSession();
@@ -79,6 +80,9 @@ export function SignIn() {
               Sign in
             </Button>
             <p className="hint">Forgotten your password? Ask your business owner to reset it.</p>
+            <p className="hint">
+              New to JasiriHub? <a href={href("signup")}>Create a business account</a>
+            </p>
           </form>
         )}
       </div>

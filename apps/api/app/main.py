@@ -9,7 +9,7 @@ from sqlalchemy import text
 from app import errors
 from app.config import settings
 from app.db import get_engine
-from app.routers import auth, business, catalogue, enquiries, platform, webhooks, whatsapp
+from app.routers import auth, business, catalogue, enquiries, platform, signup, webhooks, whatsapp
 
 logging.basicConfig(level=settings.log_level.upper())
 
@@ -72,6 +72,7 @@ async def security_headers(request, call_next):
 app.include_router(enquiries.router)
 app.include_router(auth.router)
 app.include_router(platform.router)
+app.include_router(signup.router)
 app.include_router(business.router)
 app.include_router(catalogue.router)
 app.include_router(webhooks.router)

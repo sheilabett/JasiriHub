@@ -43,6 +43,7 @@ TENANT_UPDATABLE = (
     "address",
     "business_hours",
     "reservation_window_hours",
+    "payment_reference",
     "updated_at",
 )
 # Tables that carry an explicit RLS policy for the API role. Tenant-owned tables use tenant_isolation,
@@ -85,7 +86,21 @@ PLATFORM_COLUMN_GRANTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "last_login_at",
         ),
     ),
-    ("tenants", UPD, ("name", "status", "updated_at")),
+    (
+        "tenants",
+        UPD,
+        (
+            "name",
+            "status",
+            "billing_mode",
+            "payment_reference",
+            "payment_confirmed_at",
+            "trial_ends_at",
+            "approved_at",
+            "rejected_reason",
+            "updated_at",
+        ),
+    ),
     (
         "users",
         UPD,

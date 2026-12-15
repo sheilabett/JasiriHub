@@ -21,6 +21,16 @@ import { usePlatform } from "./context";
 export const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$/;
 const PILOT = ["catalogue", "whatsapp_ai", "orders"];
 
+export const PLAN_LABEL = { standard: "Standard", premium: "Premium" } as const;
+
+export function StatusBadge({ status, restriction }: { status: string; restriction: string | null }) {
+  if (status === "pending") return <Badge tone="warn">Awaiting approval</Badge>;
+  if (status === "rejected") return <Badge tone="off">Rejected</Badge>;
+  if (status === "suspended") return <Badge tone="warn">Suspended</Badge>;
+  if (restriction === "trial_expired") return <Badge tone="warn">Trial ended</Badge>;
+  return <Badge tone="good">Active</Badge>;
+}
+
 export function slugify(name: string): string {
   return name
     .toLowerCase()
@@ -163,7 +173,8 @@ export function BusinessesPage() {
   const { api } = usePlatform();
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
-  const load = useLoad(() => api.tenants(query), [api, query]);
+  const [onlyPending, setOnlyPending] = useState(false);
+  const load = useLoad(() => api.tenants(query, onlyPending ? "pending" : undefined), [api, query, onlyPending]);
   const [creating, setCreating] = useState(false);
   const [temp, setTemp] = useState<Created | null>(null);
 
@@ -171,7 +182,7 @@ export function BusinessesPage() {
     <>
       <PageHeader
         title="Businesses"
-        intro="Every business on JasiriHub. Creating a business also creates its first owner."
+        intro="Every business on JasiriHub, including those that signed up and are waiting for approval."
         actions={<Button onClick={() => setCreating(true)}>New business</Button>}
       />
       {temp ? (
@@ -195,6 +206,11 @@ export function BusinessesPage() {
         <Button type="submit" variant="secondary">
           Search
         </Button>
+        <CheckField
+          label="Only businesses waiting for approval"
+          checked={onlyPending}
+          onChange={(e) => setOnlyPending(e.target.checked)}
+        />
       </form>
       {load.loading && !load.data ? <Loading /> : null}
       <ErrorNotice error={load.error} />
@@ -225,9 +241,8 @@ export function BusinessesPage() {
                   </th>
                   <td>{t.slug}</td>
                   <td>
-                    <Badge tone={t.status === "active" ? "good" : "warn"}>
-                      {t.status === "active" ? "Active" : "Suspended"}
-                    </Badge>
+                    <StatusBadge status={t.status} restriction={t.restriction} />
+                    {t.plan ? <small className="block">{PLAN_LABEL[t.plan]}</small> : null}
                   </td>
                   <td>{t.services.length}</td>
                   <td>

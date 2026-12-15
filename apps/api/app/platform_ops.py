@@ -6,6 +6,7 @@ API problem response. Audit rows are written in the caller's transaction.
 """
 
 import re
+import secrets
 from datetime import timedelta
 
 from email_validator import EmailNotValidError, validate_email
@@ -13,8 +14,10 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app import audit, security
+from app.config import settings
 from app.models import Membership, RefreshSession, Tenant, TenantService, User
 from app.models._common import utcnow
+from app.plans import BILLING_MODES, PLANS
 from app.service_catalog import SERVICES
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$")
@@ -185,9 +188,157 @@ def revoke_sessions(db: Session, user_ids: list[str]) -> None:
         )
 
 
+def _unique_slug(db: Session, name: str) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:50].strip("-")
+    if len(base) < 3:
+        base = "business"
+    slug = base
+    while db.scalar(select(Tenant.id).where(Tenant.slug == slug)):
+        slug = f"{base}-{secrets.token_hex(2)}"
+    return slug
+
+
+def register_business(
+    db: Session,
+    *,
+    business_name: str,
+    owner_name: str,
+    owner_email: str,
+    owner_phone: str | None,
+    password: str,
+    plan: str,
+    mode: str,
+    payment_reference: str | None,
+) -> Tenant:
+    """Self-serve signup: a pending business with no services, and its owner with a password of their own."""
+    if plan not in PLANS:
+        raise PlatformError("Choose the Standard or Premium plan.", "invalid_plan")
+    if mode not in BILLING_MODES:
+        raise PlatformError("Choose to pay now or start the free trial.", "invalid_mode")
+    reference = " ".join((payment_reference or "").split())[:100] or None
+    if mode == "paid" and (reference is None or len(reference) < 4):
+        raise PlatformError(
+            "Enter the payment reference from your payment message.", "payment_reference_required"
+        )
+    email = normalise_email(owner_email)
+    phone = normalise_phone(owner_phone)
+    name = " ".join(owner_name.split())
+    business = " ".join(business_name.split())
+    if not name or not business:
+        raise PlatformError("Business name and your name are required.", "invalid_name")
+    problem = security.password_problem(password, email)
+    if problem:
+        raise PlatformError(problem, "weak_password", 422)
+    if db.scalar(select(User.id).where(User.email == email)):
+        raise PlatformError("That email is already registered. Sign in instead.", "email_taken", 409)
+    tenant = Tenant(
+        name=business,
+        slug=_unique_slug(db, business),
+        status="pending",
+        plan=plan,
+        billing_mode=mode,
+        payment_reference=reference if mode == "paid" else None,
+        contact_email=email,
+        contact_phone=phone,
+    )
+    db.add(tenant)
+    db.flush()
+    user = User(
+        email=email,
+        name=name,
+        phone_e164=phone,
+        password_hash=security.hash_password(password),
+        must_change_password=False,
+    )
+    db.add(user)
+    db.flush()
+    db.add(Membership(tenant_id=tenant.id, user_id=user.id, role="owner"))
+    audit.record(
+        db,
+        tenant_id=tenant.id,
+        actor_user_id=None,
+        action="signup.created",
+        entity_type="tenant",
+        entity_id=tenant.id,
+        after={"plan": plan, "mode": mode},
+    )
+    return tenant
+
+
+def approve_business(db: Session, tenant: Tenant, actor: str | None) -> list[str]:
+    """Activate a pending business: switch on its plan's services and start its trial or mark it paid."""
+    if tenant.status != "pending":
+        raise PlatformError("Only a business waiting for approval can be approved.", "not_pending", 409)
+    plan = PLANS.get(tenant.plan or "")
+    if plan is None or tenant.billing_mode not in BILLING_MODES:
+        raise PlatformError("This business has no plan or billing choice recorded.", "no_plan", 409)
+    if tenant.billing_mode == "paid" and not tenant.payment_reference:
+        raise PlatformError(
+            "No payment reference yet. Ask the owner to add it, or confirm payment another way first.",
+            "payment_reference_missing",
+            409,
+        )
+    now = utcnow()
+    tenant.status = "active"
+    tenant.approved_at = now
+    if tenant.billing_mode == "paid":
+        tenant.payment_confirmed_at = now
+    else:
+        tenant.trial_ends_at = now + timedelta(hours=settings.trial_hours)
+    set_exact_services(db, tenant, list(plan.services), actor)
+    audit.record(
+        db,
+        tenant_id=tenant.id,
+        actor_user_id=actor,
+        action="platform.approve_business",
+        entity_type="tenant",
+        entity_id=tenant.id,
+        after={"plan": plan.key, "billing_mode": tenant.billing_mode, "services": list(plan.services)},
+    )
+    return list(plan.services)
+
+
+def reject_business(db: Session, tenant: Tenant, reason: str | None, actor: str | None) -> None:
+    if tenant.status != "pending":
+        raise PlatformError("Only a business waiting for approval can be rejected.", "not_pending", 409)
+    tenant.status = "rejected"
+    tenant.rejected_reason = " ".join((reason or "").split())[:300] or None
+    revoke_sessions(db, list(db.scalars(select(Membership.user_id).where(Membership.tenant_id == tenant.id))))
+    audit.record(
+        db,
+        tenant_id=tenant.id,
+        actor_user_id=actor,
+        action="platform.reject_business",
+        entity_type="tenant",
+        entity_id=tenant.id,
+    )
+
+
+def confirm_payment(db: Session, tenant: Tenant, reference: str | None, actor: str | None) -> None:
+    """A trial business has paid: end the trial limit. Also used to re-open an expired trial."""
+    if tenant.status != "active":
+        raise PlatformError("Only an active business can be marked as paid.", "not_active", 409)
+    tenant.billing_mode = "paid"
+    tenant.payment_confirmed_at = utcnow()
+    if reference and reference.strip():
+        tenant.payment_reference = " ".join(reference.split())[:100]
+    audit.record(
+        db,
+        tenant_id=tenant.id,
+        actor_user_id=actor,
+        action="platform.confirm_payment",
+        entity_type="tenant",
+        entity_id=tenant.id,
+    )
+
+
 def set_tenant_status(db: Session, tenant: Tenant, status: str, actor: str | None) -> None:
     if status not in ("active", "suspended"):
         raise PlatformError("Status must be active or suspended.", "invalid_status")
+    if tenant.status in ("pending", "rejected"):
+        raise PlatformError(
+            "Use Approve or Reject for a business that signed up itself.", "use_approval", 409
+        )
     before = tenant.status
     tenant.status = status
     if status == "suspended":  # sign everyone out of this business right away

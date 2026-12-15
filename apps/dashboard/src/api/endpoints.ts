@@ -33,6 +33,7 @@ import type {
   VariantInput,
   VariantPatch,
   WhatsAppAccount,
+  Subscription,
   WhatsAppAccountInput,
 } from "./types";
 
@@ -44,6 +45,7 @@ export function createApi(client: ApiClient) {
     client.request<T>("GET", v1 + path, { query });
   const post = <T>(path: string, body?: unknown, auth = true) => client.request<T>("POST", v1 + path, { body, auth });
   const patch = <T>(path: string, body: unknown) => client.request<T>("PATCH", v1 + path, { body });
+  const put = <T>(path: string, body: unknown) => client.request<T>("PUT", v1 + path, { body });
   const del = (path: string) => client.request<void>("DELETE", v1 + path);
 
   return {
@@ -61,6 +63,8 @@ export function createApi(client: ApiClient) {
     },
     business: {
       profile: () => get<BusinessProfile>("/business/profile"),
+      setPaymentReference: (paymentReference: string) =>
+        put<Subscription>("/business/subscription/payment-reference", { payment_reference: paymentReference }),
       updateProfile: (body: BusinessProfilePatch) => patch<BusinessProfile>("/business/profile", body),
       users: () => get<TeamUser[]>("/business/users"),
       createUser: (body: { email: string; name: string; role: Exclude<Role, "owner"> }) =>

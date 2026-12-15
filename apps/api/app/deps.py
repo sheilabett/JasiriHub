@@ -21,6 +21,7 @@ class AuthContext:
     tenant: Tenant
     role: str
     services: set[str] = field(default_factory=set)
+    restriction: str | None = None  # 'pending' | 'trial_expired': may sign in, may not operate
 
 
 def _load_context(request: Request, db: Session) -> AuthContext:
@@ -49,12 +50,18 @@ def _load_context(request: Request, db: Session) -> AuthContext:
     if row is None:
         raise ApiError(401, "Your session is no longer valid.", "invalid_token")
     user, tenant, membership = row
-    if user.status != "active" or membership.status != "active" or tenant.status != "active":
+    if user.status != "active" or membership.status != "active" or tenant.status not in ("active", "pending"):
         raise ApiError(403, "This account is not active.", "account_inactive")
 
     set_tenant_context(db, tenant.id)
     services = set(db.scalars(select(TenantService.service_key).where(TenantService.tenant_id == tenant.id)))
-    return AuthContext(user=user, tenant=tenant, role=membership.role, services=services)
+    return AuthContext(
+        user=user,
+        tenant=tenant,
+        role=membership.role,
+        services=services,
+        restriction=tenant.restriction(),
+    )
 
 
 def current_context(request: Request, db: Session = Depends(get_db)) -> AuthContext:
@@ -65,6 +72,16 @@ def current_context(request: Request, db: Session = Depends(get_db)) -> AuthCont
 def active_context(ctx: AuthContext = Depends(current_context)) -> AuthContext:
     if ctx.user.must_change_password:
         raise ApiError(403, "You must change your temporary password first.", "password_change_required")
+    if ctx.restriction == "pending":
+        raise ApiError(
+            403,
+            "Your business is waiting for approval. You can sign in, but not use it yet.",
+            "account_pending",
+        )
+    if ctx.restriction == "trial_expired":
+        raise ApiError(
+            403, "Your free trial has ended. Contact us to continue with a paid plan.", "trial_expired"
+        )
     return ctx
 
 

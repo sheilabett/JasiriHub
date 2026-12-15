@@ -77,6 +77,20 @@ def _services_for(db: Session, tenant_id: str) -> list[dict]:
     ]
 
 
+def subscription_state(tenant: Tenant) -> dict:
+    """What the dashboard needs to show a waiting or expired business. No payment details beyond 'on file'."""
+    return {
+        "status": tenant.status,
+        "restriction": tenant.restriction(),
+        "plan": tenant.plan,
+        "billing_mode": tenant.billing_mode,
+        "payment_reference_on_file": bool(tenant.payment_reference),
+        "payment_confirmed": tenant.payment_confirmed_at is not None,
+        "trial_ends_at": tenant.trial_ends_at.isoformat() if tenant.trial_ends_at else None,
+        "rejected_reason": tenant.rejected_reason,
+    }
+
+
 def _profile(db: Session, user: User, tenant: Tenant, role: str) -> dict:
     return {
         "user": {"id": user.id, "email": user.email, "name": user.name, "mfa_enabled": user.mfa_enabled},
@@ -90,6 +104,7 @@ def _profile(db: Session, user: User, tenant: Tenant, role: str) -> dict:
         "role": role,
         "must_change_password": user.must_change_password,
         "services": _services_for(db, tenant.id),
+        "subscription": subscription_state(tenant),
     }
 
 
@@ -138,7 +153,11 @@ def _first_membership(db: Session, user: User) -> tuple[Tenant, Membership] | No
     row = db.execute(
         select(Tenant, Membership)
         .join(Membership, Membership.tenant_id == Tenant.id)
-        .where(Membership.user_id == user.id, Membership.status == "active", Tenant.status == "active")
+        .where(
+            Membership.user_id == user.id,
+            Membership.status == "active",
+            Tenant.status.in_(("active", "pending")),
+        )
         .order_by(Membership.created_at)
     ).first()
     return (row[0], row[1]) if row else None
@@ -276,7 +295,7 @@ def refresh(payload: RefreshIn, request: Request, db: Session = Depends(get_db))
         not (user and tenant and membership)
         or "active" != user.status
         or "active" != membership.status
-        or tenant.status != "active"
+        or tenant.status not in ("active", "pending")
     ):
         _revoke_family(db, session.family_id)
         db.commit()

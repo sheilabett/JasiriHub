@@ -36,6 +36,7 @@ export function toProfile(session: AuthSuccess): Profile {
     role: session.role,
     must_change_password: session.must_change_password,
     services: session.services,
+    ...(session.subscription ? { subscription: session.subscription } : {}),
   };
 }
 

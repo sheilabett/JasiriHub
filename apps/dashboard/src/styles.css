@@ -213,3 +213,4 @@ td.actions .btn { min-height: 38px; padding: .3rem .7rem; font-size: .85rem; }
 .facts dt { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .facts dd { margin: 0; font-weight: 600; }
 .panel + .panel, .panel + section { margin-top: 1rem; }
+.wide-card { max-width: 560px; }

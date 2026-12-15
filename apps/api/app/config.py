@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     notify_email_to: str = ""
     notify_email_from: str = "JasiriHub <onboarding@resend.dev>"
+    # Self-serve signup. Prices and payment instructions are plain text shown to the business.
+    plan_standard_price: str = ""
+    plan_premium_price: str = ""
+    signup_payment_instructions: str = ""
+    trial_hours: int = 24
+    signup_ip_limit: int = 5
+    signup_ip_window_seconds: int = 3600
     # Where owners open their invitation link (hash-routed single-page app).
     dashboard_url: str = "https://sheilabett.github.io/JasiriHub/dashboard/"
     # Authentication. SECRET_KEY signs access tokens and derives the key that encrypts MFA secrets.

@@ -78,6 +78,7 @@ export function sessionPayload(
     access: string;
     mfa: boolean;
     tenantName: string;
+    subscription: NonNullable<AuthSuccess["subscription"]>;
   }> = {},
 ): AuthSuccess {
   const { role = "owner", keys = ["catalogue", "whatsapp_ai", "orders"], mustChange = false } = overrides;
@@ -91,5 +92,6 @@ export function sessionPayload(
     role,
     must_change_password: mustChange,
     services: services(...keys),
+    ...(overrides.subscription ? { subscription: overrides.subscription } : {}),
   };
 }

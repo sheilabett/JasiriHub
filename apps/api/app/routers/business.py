@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import audit, security
 from app.db import get_db
-from app.deps import ANY_ROLE, OWNER, WRITERS, AuthContext, access
+from app.deps import ANY_ROLE, OWNER, WRITERS, AuthContext, access, current_context
 from app.errors import ApiError
 from app.models import (
     AuditLog,
@@ -704,3 +704,35 @@ def list_audit_logs(
         ],
         "next_cursor": next_cursor,
     }
+
+
+class PaymentReferenceIn(BaseModel):
+    model_config = Strict
+    payment_reference: str = Field(min_length=4, max_length=100)
+
+
+@router.put("/subscription/payment-reference")
+def set_payment_reference(
+    payload: PaymentReferenceIn, ctx: AuthContext = Depends(current_context), db: Session = Depends(get_db)
+) -> dict:
+    """While waiting for approval, the owner can add the payment reference from their payment message.
+
+    It only records the reference for the administrator to check. It never changes the plan or billing mode.
+    """
+    from app.routers.auth import subscription_state
+
+    if ctx.role != "owner":
+        raise ApiError(403, "Only the owner can do this.", "forbidden")
+    if ctx.tenant.status != "pending":
+        raise ApiError(409, "Your business is already active.", "not_pending")
+    ctx.tenant.payment_reference = " ".join(payload.payment_reference.split())[:100]
+    audit.record(
+        db,
+        tenant_id=ctx.tenant.id,
+        actor_user_id=ctx.user.id,
+        action="business.payment_reference_added",
+        entity_type="tenant",
+        entity_id=ctx.tenant.id,
+    )  # the reference itself stays out of the audit trail
+    db.commit()
+    return subscription_state(ctx.tenant)

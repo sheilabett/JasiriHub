@@ -255,7 +255,7 @@ def process_inbound(factory: sessionmaker) -> int:
             event = db.get(WebhookEvent, event_id)
             try:
                 tenant = db.get(Tenant, event.tenant_id) if event.tenant_id else None
-                if tenant is None or tenant.status != "active":
+                if tenant is None or tenant.status != "active" or tenant.restriction():
                     event.status, event.last_error = "ignored", "no active tenant for this number"
                 else:
                     set_tenant_context(db, tenant.id)
@@ -322,7 +322,7 @@ def _send_one(db: Session, job: OutboxEvent) -> None:
         job.status, job.lease_until, job.last_error = "blocked", None, reason
         message.status, message.error_code = "blocked", reason
 
-    if tenant.status != "active":
+    if tenant.status != "active" or tenant.restriction():
         return block("tenant_inactive")
     if account is None:
         return block("no_whatsapp_account")

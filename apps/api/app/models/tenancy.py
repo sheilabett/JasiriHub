@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -15,7 +15,15 @@ class Tenant(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(200))
     slug: Mapped[str] = mapped_column(String(60), unique=True)
-    status: Mapped[str] = mapped_column(String(20), default="active")  # active | suspended
+    # pending (self-signed-up, awaiting approval) | active | suspended | rejected
+    status: Mapped[str] = mapped_column(String(20), default="active")
+    plan: Mapped[str | None] = mapped_column(String(20), nullable=True)  # standard | premium
+    billing_mode: Mapped[str | None] = mapped_column(String(10), nullable=True)  # trial | paid
+    payment_reference: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    payment_confirmed_at: Mapped[datetime | None] = mapped_column(tz_datetime(), nullable=True)
+    trial_ends_at: Mapped[datetime | None] = mapped_column(tz_datetime(), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(tz_datetime(), nullable=True)
+    rejected_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
     currency: Mapped[str] = mapped_column(String(3), default="KES")
     timezone: Mapped[str] = mapped_column(String(60), default="Africa/Nairobi")
     default_language: Mapped[str] = mapped_column(String(5), default="en")  # en | sw
@@ -26,6 +34,24 @@ class Tenant(Base):
     reservation_window_hours: Mapped[int] = mapped_column(Integer, default=24)
     created_at: Mapped[datetime] = mapped_column(tz_datetime(), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(tz_datetime(), default=utcnow, onupdate=utcnow)
+
+    def restriction(self, now: datetime | None = None) -> str | None:
+        """Why this business may sign in but not operate ('pending', 'trial_expired'); None when fully active.
+
+        A trial is enforced by looking at the clock on every request, so no scheduled job has to suspend it.
+        """
+        if self.status == "pending":
+            return "pending"
+        if (
+            self.status == "active"
+            and self.billing_mode == "trial"
+            and self.payment_confirmed_at is None
+            and self.trial_ends_at is not None
+        ):
+            ends = self.trial_ends_at if self.trial_ends_at.tzinfo else self.trial_ends_at.replace(tzinfo=UTC)
+            if ends <= (now or utcnow()):
+                return "trial_expired"
+        return None
 
 
 class User(Base):
