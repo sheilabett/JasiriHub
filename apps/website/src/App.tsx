@@ -15,6 +15,9 @@ const demos = [
   { number: "03", title: "M-PESA sales reconciliation", description: "A sample workflow for matching payment records against sales and highlighting exceptions for review.", tag: "Payments & reporting" },
 ];
 
+/** The business dashboard is published next to this site (see deploy-pages workflow). */
+const DASHBOARD_URL = `${import.meta.env.BASE_URL}dashboard/`;
+
 function App() {
   const [route, setRoute] = useState(() => window.location.hash.replace(/^#\/?/, "") || "home");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -91,8 +94,9 @@ function App() {
           {navLink("home", "Home")}
           <div className="nav-services"><a href="#/services" onClick={() => setMenuOpen(false)}>Services <span>⌄</span></a><div className="service-dropdown">{services.map(s => <a key={s.slug} href={`#/services/${s.slug}`} onClick={() => setMenuOpen(false)}>{s.title}</a>)}</div></div>
           {navLink("demonstrations", "Demonstrations")}
-          {navLink("dashboard", "Client dashboard")}
           {navLink("contact", "Contact")}
+          <a className="nav-login" href={DASHBOARD_URL} onClick={() => setMenuOpen(false)}>Log in</a>
+          <a className="nav-signup" href={`${DASHBOARD_URL}#/signup`} onClick={() => setMenuOpen(false)}>Sign up</a>
           <a className="nav-cta" href="#/contact" onClick={() => setMenuOpen(false)}>Book a consultation <span>↗</span></a>
         </nav>
       </header>
@@ -128,7 +132,7 @@ function App() {
 
       {route === "demonstrations" ? <section className="page-shell"><p className="eyebrow">JASIRIHUB DEMONSTRATIONS</p><h1>Practical ideas. <em>Real workflows.</em></h1><p className="page-lead">These are illustrative demonstrations to help you understand what is possible. They are not claims of completed client deployments.</p><div className="demo-grid">{demos.map(d=><article className="demo-card" key={d.number}><span className="demo-number">{d.number}</span><span className="demo-tag">{d.tag}</span><h3>{d.title}</h3><p>{d.description}</p><span className="demo-label">ILLUSTRATIVE DEMO</span></article>)}</div><a className="button button-primary" href="#/contact">Request a demonstration <span>↗</span></a></section> : null}
 
-      {route === "dashboard" ? <section className="page-shell dashboard-page"><p className="eyebrow">JASIRIHUB CLIENT AREA</p><div className="detail-icon">▦</div><h1>Your business, <em>in sync.</em></h1><p className="page-lead">Sign in to manage your business with JasiriHub: your catalogue, team and the services we have set up for you.</p><div className="dashboard-preview"><span>CLIENT DASHBOARD</span><strong>Sign in</strong><p>Accounts are created by JasiriHub for our clients. Not a client yet? You can still contact us without creating an account.</p><a href="#/contact">Talk to our team ↗</a></div><a className="button button-primary" href={`${import.meta.env.BASE_URL}dashboard/`}>Sign in to your dashboard</a></section> : null}
+      {route === "dashboard" ? <section className="page-shell dashboard-page"><p className="eyebrow">JASIRIHUB CLIENT AREA</p><div className="detail-icon">▦</div><h1>Your business, <em>in sync.</em></h1><p className="page-lead">Log in to manage your business with JasiriHub: your catalogue, team and the services on your plan.</p><div className="dashboard-preview"><span>CLIENT DASHBOARD</span><strong>New to JasiriHub?</strong><p>Create a business account, choose a plan and start with a free trial. We review every new account before switching on your services. Prefer to talk first? Our team is happy to help.</p><a href="#/contact">Talk to our team ↗</a></div><div className="hero-actions"><a className="button button-primary" href={`${DASHBOARD_URL}#/signup`}>Sign up</a><a className="button" href={DASHBOARD_URL}>Log in</a></div></section> : null}
 
       {route === "contact" ? <section className="page-shell contact-page"><p className="eyebrow">LET'S TALK</p><h1>Tell us what you'd like to <em>automate.</em></h1><p className="page-lead">No account needed. Share a little about your business and we'll get back to you.</p><ContactSection whatsappUrl={whatsappUrl} email={contactEmail} onSubmit={submitEnquiry} state={formState}/></section> : null}
 
