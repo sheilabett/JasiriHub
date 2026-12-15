@@ -68,6 +68,29 @@ jobs:
       - name: Dependency audit (production, high severity)
         run: npm audit --omit=dev --audit-level=high
 
+  dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/dashboard
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/dashboard/package-lock.json
+      - name: Install dashboard dependencies
+        run: npm ci
+      - name: Type-check and build
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: https://api.example.invalid
+      - name: Unit and component tests
+        run: npm test
+      - name: Dependency audit (production, high severity)
+        run: npm audit --omit=dev --audit-level=high
+
   secrets:
     runs-on: ubuntu-latest
     steps:

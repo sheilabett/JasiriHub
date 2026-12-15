@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "apps/website/**"
+      - "apps/dashboard/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
@@ -41,6 +42,22 @@ jobs:
           VITE_PUBLIC_CONTACT_EMAIL: ${{ vars.VITE_PUBLIC_CONTACT_EMAIL }}
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
         run: npm run build
+
+      - name: Install dashboard dependencies
+        working-directory: apps/dashboard
+        run: npm ci
+
+      - name: Build dashboard
+        working-directory: apps/dashboard
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_BASE_PATH: /JasiriHub/dashboard/
+        run: npm run build
+
+      - name: Publish dashboard under /dashboard/ on the site
+        run: |
+          mkdir -p apps/website/dist/dashboard
+          cp -R apps/dashboard/dist/. apps/website/dist/dashboard/
 
       - name: Configure Pages
         uses: actions/configure-pages@v6
