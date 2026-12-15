@@ -195,6 +195,41 @@ The repository includes `render.yaml`. One-time setup:
 
 Free-plan notes: the service sleeps after about 15 idle minutes, so the first request can take up to a minute (the form tells visitors). This is fine for the website form but not for WhatsApp webhooks (Phase 3), which need an always-on paid instance. Migrations are run manually with the admin URL (`alembic upgrade head`).
 
+## 9. Phase 2: tenants, sign-in and the catalogue
+
+Roles, services and permissions: see [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md).
+
+**Platform administrator tasks** (you, with the admin database connection in `MIGRATION_DATABASE_URL`):
+
+```bash
+cd apps/api
+python -m app.cli create-tenant --name "Milo Salon" --slug milo            # pilot services by default
+python -m app.cli create-owner --tenant milo --email owner@example.com --name "Owner Name"
+python -m app.cli set-services --tenant milo --enable catalogue,orders --disable whatsapp_ai
+python -m app.cli list-tenants
+```
+
+`create-owner` prints a one-time temporary password; the owner must change it at first sign-in.
+
+**Required settings** (see `.env.example`): `SECRET_KEY` (32+ characters; Render generates it from `render.yaml`),
+plus the database URLs. Without `SECRET_KEY` the sign-in endpoints return 503.
+
+**After pulling new migrations on a hosted database** run, in this order, with the admin URL:
+
+```bash
+alembic upgrade head
+APP_DB_PASSWORD='<the limited role password>' python scripts/provision_app_role.py   # re-applies grants to new tables
+```
+
+**Tests.** `python -m pytest -q` runs on in-memory SQLite. To also run everything on real PostgreSQL with
+row-level security as the least-privilege role, point `TEST_PG_ADMIN_URL` at a throwaway database whose
+name contains `test` (it is wiped by the tests):
+
+```bash
+createdb jasirihub_test
+TEST_PG_ADMIN_URL=postgresql+psycopg://$USER@localhost:5432/jasirihub_test python -m pytest -q
+```
+
 ## Phase 1 exit criteria
 
 - [ ] Website starts locally and is reviewed on desktop and mobile.
