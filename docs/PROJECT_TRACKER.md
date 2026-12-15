@@ -52,7 +52,7 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | P1-05 | Local PostgreSQL Compose service | In progress | Compose file written but never run (Docker not installed). Supabase is the working database; decide whether to verify or drop local Compose |
 | P1-06 | GitHub Actions CI workflow | Done | CI green on main after dependency updates (15 Dec 2026): ruff, pytest, Postgres migration up/down/up, npm ci build, npm audit, gitleaks |
 | P1-07 | Website production build | Done | `npm run build` succeeds locally and in CI |
-| P1-08 | Responsive/content review | In progress | 15 Dec 2026: owner confirmed the live site is accessible on a phone. Not yet recorded: form submit from phone, desktop view, tablet view, link and accessibility check |
+| P1-08 | Responsive/content review | Done | 15 Dec 2026, owner review: phone accessible; form submit from phone worked; desktop fine. Tablet width and a systematic link/accessibility audit not performed (carry to Phase 5 UAT) |
 | P1-09 | Secret/repository hygiene | In progress | Gitleaks passes in CI; no .env tracked. Open: rotate admin DB password (printed in a session) and delete stray DB_PASSWORD line from local .env |
 | P1-10 | Deploy public website | Done | Website deployed to GitHub Pages; redeploy verified after Actions upgrades; live form uses the Render API |
 | P1-11 | Commit npm lockfile; CI uses `npm ci`; add lint/type checks, dependency and secret scanning | Done | Lockfile, `npm ci`, ruff, audit, gitleaks, Dependabot live. 8 safe Dependabot PRs merged (Actions, email-validator, pydantic-settings, ruff); CI and deploy green afterwards |
@@ -62,7 +62,7 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 
 **Held Dependabot updates (review individually, majors may break):** SQLAlchemy 2.1 (#8), FastAPI >=0.168 (#14), Vite 5→8 (#6), @vitejs/plugin-react 4→6 (#11), React/React-DOM (#13, #10), TypeScript 5→7 (#15).
 
-**Remaining before Phase 1 can close:** P1-08 responsive/content review (phone accessibility confirmed; form submit on phone, desktop, tablet and links still to record) and P1-09 password rotation. P1-05 is optional.
+**Remaining before Phase 1 can close:** P1-09 admin database password rotation (owner). P1-05 local Compose is optional. Tablet and accessibility audit deferred to Phase 5 acceptance testing.
 
 **Phase 1 exit gate:** API tests pass; website build succeeds; local API and website run; responsive review is recorded; CI passes; no secrets are tracked. Deployment is separate and requires approval after public contact details are ready.
 
