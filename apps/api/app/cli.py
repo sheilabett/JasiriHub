@@ -7,6 +7,7 @@ Tenants, owners and service entitlements are managed here, never through the ten
     python -m app.cli create-owner --tenant milo --email owner@example.com --name "Owner Name"
     python -m app.cli set-services --tenant milo [--enable a,b] [--disable c]
     python -m app.cli set-tenant-status --tenant milo --status suspended|active
+    python -m app.cli purge-events [--days 30]       # delete old raw WhatsApp payloads (retention)
     python -m app.cli list [--status new]            # website enquiries
     python -m app.cli mark <id> <status>
 """
@@ -113,6 +114,8 @@ def main() -> None:
     p = sub.add_parser("set-tenant-status")
     p.add_argument("--tenant", required=True)
     p.add_argument("--status", required=True, choices=("active", "suspended"))
+    p = sub.add_parser("purge-events")
+    p.add_argument("--days", type=int, default=30)
     p = sub.add_parser("list")
     p.add_argument("--status", default=None, choices=STATUSES)
     p = sub.add_parser("mark")
@@ -171,6 +174,11 @@ def main() -> None:
             )
             db.commit()
             print(f"{tenant.slug} is now {args.status}.")
+        elif args.command == "purge-events":
+            from app.whatsapp.worker import purge_old_events
+
+            count = purge_old_events(db, args.days)
+            print(f"Purged raw payloads of {count} event(s) older than {args.days} days.")
         elif args.command == "list":
             query = select(Enquiry).order_by(Enquiry.created_at.desc())
             if args.status:

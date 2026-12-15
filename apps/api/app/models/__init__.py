@@ -2,8 +2,24 @@ from app.models.business import AuditLog, DeliveryZone, FaqEntry, PaymentMethod,
 from app.models.catalogue import Product, ProductVariant, StockMovement
 from app.models.enquiry import Enquiry
 from app.models.tenancy import Membership, RefreshSession, Tenant, TenantService, User
+from app.models.whatsapp import (
+    Conversation,
+    ConversationState,
+    Customer,
+    Message,
+    OutboxEvent,
+    WebhookEvent,
+    WhatsAppAccount,
+)
 
 __all__ = [
+    "Conversation",
+    "ConversationState",
+    "Customer",
+    "Message",
+    "OutboxEvent",
+    "WebhookEvent",
+    "WhatsAppAccount",
     "AuditLog",
     "DeliveryZone",
     "Enquiry",

@@ -243,3 +243,79 @@ def test_mfa_enrol_login_challenge_replay_and_disable(env):
     assert off.status_code == 200
     again = env.client.post("/api/v1/auth/login", json={"email": "owner@a.example.com", "password": PASSWORD})
     assert again.json().get("access_token")
+
+
+def test_existing_sessions_die_when_the_user_or_business_is_switched_off(env):
+    from app.models import Membership, Tenant
+
+    env.tenant("shop-a")
+    env.user("shop-a", "owner@a.example.com")
+    env.user("shop-a", "staff@a.example.com", role="staff")
+    staff = env.login("staff@a.example.com")
+    headers = {"Authorization": f"Bearer {staff['access_token']}"}
+    assert env.client.get("/api/v1/business/profile", headers=headers).status_code == 200
+
+    with env.admin() as db:  # membership disabled: the very next request is refused, token not yet expired
+        db.query(Membership).filter_by(role="staff").one().status = "disabled"
+        db.commit()
+    assert env.client.get("/api/v1/business/profile", headers=headers).status_code == 403
+    assert (
+        env.client.post("/api/v1/auth/refresh", json={"refresh_token": staff["refresh_token"]}).status_code
+        == 401
+    )
+
+    owner = env.login("owner@a.example.com")
+    oh = {"Authorization": f"Bearer {owner['access_token']}"}
+    assert env.client.get("/api/v1/business/profile", headers=oh).status_code == 200
+    with env.admin() as db:  # tenant suspended: everyone in it is locked out immediately
+        db.query(Tenant).filter_by(slug="shop-a").one().status = "suspended"
+        db.commit()
+    assert env.client.get("/api/v1/business/profile", headers=oh).status_code == 403
+    assert (
+        env.client.post("/api/v1/auth/refresh", json={"refresh_token": owner["refresh_token"]}).status_code
+        == 401
+    )
+
+
+def test_a_token_for_one_business_is_useless_against_another(env):
+    import jwt
+
+    env.tenant("shop-a")
+    env.tenant("shop-b")
+    env.user("shop-a", "owner@a.example.com")
+    env.user("shop-b", "owner@b.example.com")
+    b_id = env.login("owner@b.example.com")["tenant"]["id"]
+    a_tokens = env.login("owner@a.example.com")
+    claims = jwt.decode(a_tokens["access_token"], options={"verify_signature": False})
+    forged = jwt.encode({**claims, "tid": b_id}, "wrong-key-wrong-key-wrong-key-wrong-key", algorithm="HS256")
+    assert (
+        env.client.get("/api/v1/business/profile", headers={"Authorization": f"Bearer {forged}"}).status_code
+        == 401
+    )
+    # even a correctly signed token cannot move a user into a tenant they do not belong to
+    real = jwt.encode({**claims, "tid": b_id}, "test-secret-key-that-is-at-least-32-chars", algorithm="HS256")
+    assert (
+        env.client.get("/api/v1/business/profile", headers={"Authorization": f"Bearer {real}"}).status_code
+        == 401
+    )
+
+
+def test_unsigned_and_wrong_type_tokens_are_refused(env):
+    import jwt
+
+    env.tenant("shop-a")
+    uid = env.user("shop-a", "owner@a.example.com")
+    none_alg = jwt.encode({"sub": uid, "typ": "access", "exp": 9999999999}, key="", algorithm="none")
+    assert (
+        env.client.get(
+            "/api/v1/business/profile", headers={"Authorization": f"Bearer {none_alg}"}
+        ).status_code
+        == 401
+    )
+    refresh_as_access = env.login("owner@a.example.com")["refresh_token"]
+    assert (
+        env.client.get(
+            "/api/v1/business/profile", headers={"Authorization": f"Bearer {refresh_as_access}"}
+        ).status_code
+        == 401
+    )

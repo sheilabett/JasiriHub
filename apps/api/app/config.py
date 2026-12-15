@@ -28,6 +28,15 @@ class Settings(BaseSettings):
     login_lockout_minutes: int = 15
     login_ip_limit: int = 30
     login_ip_window_seconds: int = 900
+    # WhatsApp (Meta Cloud API). The app secret signs webhooks; the verify token answers Meta's GET challenge.
+    meta_app_secret: str = ""
+    meta_verify_token: str = ""
+    meta_graph_version: str = "v21.0"
+    # dry_run: record replies but never call Meta. live: really send. Switch to live deliberately.
+    whatsapp_send_mode: str = "dry_run"
+    worker_inline: bool = False  # run the background worker in the API process (single-instance hosting)
+    worker_poll_seconds: float = 2.0
+    event_max_attempts: int = 6
     # Enquiry form abuse limits (per client IP, per process).
     enquiry_rate_limit: int = 5
     enquiry_rate_window_seconds: int = 3600

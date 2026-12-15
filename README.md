@@ -230,6 +230,13 @@ createdb jasirihub_test
 TEST_PG_ADMIN_URL=postgresql+psycopg://$USER@localhost:5432/jasirihub_test python -m pytest -q
 ```
 
+## 10. Phase 3: WhatsApp channel
+
+Setup and acceptance steps: [`docs/WHATSAPP_SETUP.md`](docs/WHATSAPP_SETUP.md). The webhook is
+`POST/GET /api/v1/webhooks/whatsapp`; the worker runs inside the API process when `WORKER_INLINE=true`
+(or separately with `python -c "from app.whatsapp.worker import run_forever"`). Sends are recorded but not
+delivered until `WHATSAPP_SEND_MODE=live`. Retention: `python -m app.cli purge-events --days 30`.
+
 ## Phase 1 exit criteria
 
 - [ ] Website starts locally and is reviewed on desktop and mobile.

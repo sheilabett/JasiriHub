@@ -184,3 +184,16 @@ td.actions .btn { min-height: 38px; padding: .3rem .7rem; font-size: .85rem; }
   .cards { grid-template-columns: repeat(3, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+
+/* Conversations */
+.thread{list-style:none;margin:1rem 0;padding:0;display:flex;flex-direction:column;gap:.6rem}
+.bubble{max-width:min(36rem,92%);padding:.6rem .8rem;border-radius:.9rem;background:var(--surface-2,#f1ede4);align-self:flex-start}
+.bubble-out{align-self:flex-end;background:var(--accent-soft,#d8efe4)}
+.bubble p{margin:.2rem 0 0}
+.bubble-meta{opacity:.75}
+.reply{margin-top:1rem}
+.back{margin:0 0 .5rem}
+.details{display:grid;gap:.5rem;margin:1rem 0}
+.details div{display:flex;gap:1rem;flex-wrap:wrap}
+.details dt{min-width:9rem;font-weight:600}
+.details dd{margin:0}

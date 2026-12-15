@@ -25,6 +25,7 @@ from app.provisioning import ROLE, provision
 from app.ratelimit import enquiry_limiter
 from app.routers import auth as auth_router
 from app.service_catalog import PILOT_SERVICES
+from app.whatsapp import client as wa_client
 
 PG_ADMIN_URL = os.environ.get("TEST_PG_ADMIN_URL", "")
 PG_APP_PASSWORD = "test-only-app-role-password-0123456789"
@@ -89,6 +90,7 @@ class Env:
     admin: sessionmaker  # owner-privileged sessions (bypass RLS): for arranging test data
     app_engine: object
     postgres: bool
+    factory: sessionmaker | None = None  # app-role sessions, as the background worker uses them
 
     def tenant(self, slug="shop-a", services=PILOT_SERVICES, status="active") -> str:
         with self.admin() as db:
@@ -137,6 +139,11 @@ def env(request, monkeypatch, pg_ready):
     monkeypatch.setattr(settings, "secret_key", "test-secret-key-that-is-at-least-32-chars")
     monkeypatch.setattr(settings, "resend_api_key", "")
     monkeypatch.setattr(settings, "notify_email_to", "")
+    monkeypatch.setattr(settings, "meta_app_secret", "test-meta-app-secret")
+    monkeypatch.setattr(settings, "meta_verify_token", "test-verify-token")
+    monkeypatch.setattr(settings, "whatsapp_send_mode", "dry_run")
+    monkeypatch.setattr(settings, "worker_inline", False)
+    wa_client._dry_run.sent.clear()
     enquiry_limiter.reset()
     auth_router.login_limiter.reset()
 
@@ -164,7 +171,13 @@ def env(request, monkeypatch, pg_ready):
             session.close()
 
     app.dependency_overrides[get_db] = override
-    yield Env(TestClient(app), sessionmaker(bind=admin_engine, expire_on_commit=False), app_engine, postgres)
+    yield Env(
+        TestClient(app),
+        sessionmaker(bind=admin_engine, expire_on_commit=False),
+        app_engine,
+        postgres,
+        factory,
+    )
     app.dependency_overrides.clear()
     if postgres:
         app_engine.dispose()

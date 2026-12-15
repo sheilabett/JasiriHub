@@ -24,6 +24,15 @@ services:
       # New-enquiry email to the owner (Resend). Without RESEND_API_KEY no email is sent.
       - key: NOTIFY_EMAIL_TO
         value: sheilahbett@gmail.com
+      # WhatsApp (Meta). Stays in dry_run (replies recorded, never sent) until you deliberately set live.
+      - key: WHATSAPP_SEND_MODE
+        value: dry_run
+      - key: WORKER_INLINE
+        value: "true" # one instance: run the message worker inside the API process
+      - key: META_VERIFY_TOKEN
+        generateValue: true # copy this value into the Meta webhook setup screen
+      - key: META_APP_SECRET
+        sync: false # Meta app > Settings > Basic > App secret
       # Signs sign-in tokens and encrypts MFA secrets. Render generates a random value once; do not
       # change it casually (everyone is signed out and enrolled MFA must be redone).
       - key: SECRET_KEY

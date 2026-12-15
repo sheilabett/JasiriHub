@@ -1,6 +1,6 @@
 # JasiriHub Project Tracker
 
-**Tracker version:** 1.5  
+**Tracker version:** 1.7  
 **Updated:** 15 December 2026  
 **Pilot:** One Kenyan clothing retailer  
 **Delivery approach:** Managed pilot first; productise repeatable workflows into SaaS.
@@ -98,14 +98,20 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 
 | ID | Work item | Status | Acceptance criteria |
 |---|---|---|---|
-| P3-01 | Verify current Meta onboarding route | Ready | Decide test number/manual pilot vs Embedded Signup using current Meta requirements |
-| P3-02 | Tenant-specific WhatsApp connection | Not started | Each tenant connects its own business number |
-| P3-03 | Secure webhook verification/signature validation | Not started | Invalid signatures rejected |
-| P3-04 | Map verified phone_number_id to tenant | Not started | No client-controlled tenant mapping; one active number maps to one tenant |
-| P3-05 | Durable inbound event inbox and deduplication | Not started | Duplicate webhook causes no duplicate side effect |
-| P3-06 | Conversation, customer and message persistence | Not started | Tenant-scoped message history |
-| P3-07 | Outbound messaging adapter and delivery status | Not started | Provider errors/status persisted; bounded retry |
-| P3-08 | Deterministic FAQ/menu and human fallback | Not started | Works without an AI provider |
+| P3-01 | Verify current Meta onboarding route | Done | Route decided (manual pilot); step-by-step guide in docs/WHATSAPP_SETUP.md. Live Meta verification still pending (P3-13) |
+| P3-02 | Tenant-specific WhatsApp connection | Done (branch phase-3) | Owner connects own number; token encrypted, never returned; one number maps to one tenant; disconnect |
+| P3-03 | Secure webhook verification/signature validation | Done (branch phase-3) | GET handshake + HMAC-SHA256 over raw bytes, constant-time; forged/tampered/missing rejected; tests |
+| P3-04 | Map verified phone_number_id to tenant | Done (branch phase-3) | phone_number_id -> tenant only via our own mapping; unknown numbers stored as ignored; routing tests with two tenants |
+| P3-05 | Durable inbound event inbox and deduplication | Done (branch phase-3) | Durable inbox, unique (provider, event id), duplicate deliveries produce one side effect; leases, backoff, parking; two-worker concurrency test on PostgreSQL |
+| P3-06 | Conversation, customer and message persistence | Done (branch phase-3) | customers, conversations, messages, state; RLS on all four; ordering per number |
+| P3-07 | Outbound messaging adapter and delivery status | Done (branch phase-3) | Outbox + Meta Cloud adapter with error classification; delivery statuses (never move backwards); dry-run default; bounded retry then parked |
+| P3-08 | Deterministic FAQ/menu and human fallback | Done (branch phase-3) | Deterministic English/Swahili menu, FAQ, catalogue, delivery, payment answers from tenant data; entitlements respected; STOP/START; handover; works with no AI |
+| P3-09 | Message template lifecycle (needed outside the 24h window) | Not started | Spec 20; staff are currently told the window has closed |
+| P3-10 | Delivery status webhooks, opt-out handling, unsupported types | Done (branch phase-3) | Covered by P3-05/07/08 tests |
+| P3-11 | Worker leasing, ordering, parked-event handling | Done (branch phase-3) | Tests; operator replay/inspection UI still open |
+| P3-12 | Token encryption, rotation, expiry alerts, number quality monitoring | In progress | Encryption done; rotation reminders and quality/limit monitoring not built |
+| P3-13 | Live end-to-end test with a real Meta test number | Not started | Needs Meta credentials; follow docs/WHATSAPP_SETUP.md; then set WHATSAPP_SEND_MODE=live |
+| P3-14 | Dashboard screens: Conversations (thread, take over, reply) and WhatsApp number connection | Done (branch phase-3) | 8 component tests; hides entirely for tenants without the whatsapp_ai service; not yet seen in a real browser |
 | P3-09 | Message template lifecycle and service-window enforcement (spec 20) | Not started | Out-of-window send blocked without approved template |
 | P3-10 | Delivery status webhooks, opt-out handling, unsupported message types (spec 20, 22) | Not started | Statuses persisted; STOP respected; media gets polite handover reply |
 | P3-11 | Worker leasing, per-conversation ordering, parked-event inspection and replay (spec 27.2) | Not started | Failure and duplicate tests pass |
@@ -126,7 +132,7 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | P4-08 | Optional AI intent extraction | Not started | Structured output only; invalid/low-confidence output cannot mutate business state |
 | P4-09 | End-to-end retail pilot tests | Not started | Enquiry → stock check → customer confirmation → order → owner alert |
 | P4-10 | Payment method/status recording and staff confirmation (spec 18) | Not started | Order payment fields and statuses; customer-reported reference; staff confirmation; reference-reuse flag; no 'paid' wording before confirmed (PAY-01, 02, 06, 07) |
-| P4-11 | Staff reply from dashboard and handover release (spec 26.1) | Not started | Staff can reply in window and hand back to assistant |
+| P4-11 | Staff reply from dashboard and handover release (spec 26.1) | Done (branch phase-3, built early) | Staff can take over, reply (24h window enforced, opt-out respected) and hand back to the assistant, in the API and the dashboard Conversations screen; tests pass |
 | P4-12 | AI safeguards: prompt-injection tests, cost caps, evaluation set (≥100 examples), provider data terms (spec 23, 21.10) | Not started | Accuracy threshold met or AI stays disabled |
 | P4-13 | Abuse and fraud controls (spec 27.4) | Not started | Rate limits and approval rules tested |
 

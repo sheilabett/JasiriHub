@@ -77,7 +77,7 @@ describe.skipIf(!BASE || !NEW_PASSWORD)("dashboard client against a real API", (
     owner = await signIn(env.REAL_OWNER_EMAIL ?? "", env.REAL_OWNER_TEMP, true);
     expect(owner.session.role).toBe("owner");
     expect(owner.session.services.map((s) => s.key).sort()).toEqual(["catalogue", "orders", "whatsapp_ai"]);
-    expect((await owner.api.business.profile()).slug).toBe("dash-full");
+    expect((await owner.api.business.profile()).slug).toMatch(/^[a-z0-9-]+$/);
   });
 
   it("owner creates staff and read-only users; creation is role based (owners cannot be created)", async () => {

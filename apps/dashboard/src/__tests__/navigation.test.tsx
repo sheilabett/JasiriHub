@@ -16,8 +16,8 @@ const labels = (role: Role, keys: ServiceKey[]) => buildNav({ role, services: se
 describe("navigation gating (pure)", () => {
   it("owner with every pilot service sees everything", () => {
     expect(labels("owner", ALL)).toEqual([
-      "Overview", "Catalogue", "Assistant FAQs", "Payment methods", "Delivery zones", "Pickup locations",
-      "Business profile", "Team", "Activity", "Security",
+      "Overview", "Catalogue", "Conversations", "Assistant FAQs", "WhatsApp number", "Payment methods",
+      "Delivery zones", "Pickup locations", "Business profile", "Team", "Activity", "Security",
     ]);
   });
 
@@ -33,7 +33,7 @@ describe("navigation gating (pure)", () => {
   it("a tenant with only the catalogue service sees nothing about other services", () => {
     const nav = labels("owner", ["catalogue"]);
     expect(nav).toEqual(["Overview", "Catalogue", "Business profile", "Team", "Activity", "Security"]);
-    expect(nav.join()).not.toMatch(/FAQ|Payment|Delivery|Pickup/);
+    expect(nav.join()).not.toMatch(/FAQ|Payment|Delivery|Pickup|Conversations|WhatsApp/);
   });
 
   it("a tenant with no services still gets the core pages", () => {
@@ -53,10 +53,11 @@ describe("navigation gating (pure)", () => {
 
   it("capabilities per role", () => {
     expect(capabilities("owner")).toEqual({
-      writeCatalogue: true, writeFaqs: true, writeOrderSetup: true, writeProfile: true, manageTeam: true, viewActivity: true,
+      writeCatalogue: true, writeFaqs: true, handleConversations: true, connectWhatsApp: true,
+      writeOrderSetup: true, writeProfile: true, manageTeam: true, viewActivity: true,
     });
-    expect(capabilities("staff")).toMatchObject({ writeCatalogue: true, writeFaqs: true, writeOrderSetup: false, writeProfile: false, manageTeam: false });
-    expect(capabilities("read_only")).toMatchObject({ writeCatalogue: false, writeFaqs: false, writeOrderSetup: false, manageTeam: false });
+    expect(capabilities("staff")).toMatchObject({ writeCatalogue: true, writeFaqs: true, handleConversations: true, connectWhatsApp: false, writeOrderSetup: false, writeProfile: false, manageTeam: false });
+    expect(capabilities("read_only")).toMatchObject({ writeCatalogue: false, writeFaqs: false, handleConversations: false, connectWhatsApp: false, writeOrderSetup: false, manageTeam: false });
   });
 });
 
@@ -109,7 +110,7 @@ describe("navigation gating (rendered app)", () => {
     renderSignedIn({ role: "owner", keys: ["catalogue"] });
     const links = await navLinks();
     expect(links).toContain("Catalogue");
-    expect(links.join()).not.toMatch(/FAQ|Payment|Delivery|Pickup/);
+    expect(links.join()).not.toMatch(/FAQ|Payment|Delivery|Pickup|Conversations|WhatsApp/);
     const main = screen.getByRole("main");
     expect(within(main).getByText("Catalogue and inventory")).toBeInTheDocument();
     expect(main.textContent).not.toMatch(/WhatsApp AI|Orders and fulfilment|upgrade/i);
