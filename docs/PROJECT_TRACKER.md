@@ -1,6 +1,6 @@
 # JasiriHub Project Tracker
 
-**Tracker version:** 1.6  
+**Tracker version:** 1.7  
 **Updated:** 15 December 2026  
 **Pilot:** One Kenyan clothing retailer  
 **Delivery approach:** Managed pilot first; productise repeatable workflows into SaaS.
