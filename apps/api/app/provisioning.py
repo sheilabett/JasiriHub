@@ -59,26 +59,39 @@ def provision(admin_url: str, password: str, role: str = ROLE) -> str:
     with psycopg.connect(url, autocommit=True) as conn, conn.cursor() as cur:
         cur.execute("select exists (select 1 from pg_roles where rolname = %s)", (role,))
         exists = cur.fetchone()[0]
-        verb = "ALTER" if exists else "CREATE"
         base = "NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT CONNECTION LIMIT 20"
-        try:
-            # Be explicit that this role can never bypass row-level security...
+        if exists:
+            # Managed hosts (e.g. Supabase) do not let a non-superuser admin touch role
+            # attributes, not even to switch them off. An existing role therefore only gets its
+            # password and limit refreshed; its attributes are verified below instead of assumed.
             cur.execute(
-                sql.SQL(f"{verb} ROLE {{}} WITH LOGIN PASSWORD {{}} {base} NOBYPASSRLS").format(
+                sql.SQL("ALTER ROLE {} WITH PASSWORD {} CONNECTION LIMIT 20").format(
                     ident, sql.Literal(password)
                 )
             )
-        except psycopg.errors.InsufficientPrivilege:
-            # ...but managed hosts (e.g. Supabase) do not let the admin role touch that attribute.
-            # A new role does not have BYPASSRLS by default, and we verify that below.
-            cur.execute(
-                sql.SQL(f"{verb} ROLE {{}} WITH LOGIN PASSWORD {{}} {base}").format(
-                    ident, sql.Literal(password)
+        else:
+            try:
+                # Be explicit that this role can never bypass row-level security...
+                cur.execute(
+                    sql.SQL(f"CREATE ROLE {{}} WITH LOGIN PASSWORD {{}} {base} NOBYPASSRLS").format(
+                        ident, sql.Literal(password)
+                    )
                 )
-            )
-        cur.execute("select rolsuper or rolbypassrls from pg_roles where rolname = %s", (role,))
+            except psycopg.errors.InsufficientPrivilege:
+                # ...but managed hosts do not let the admin role set that attribute. A new role does not have
+                # BYPASSRLS by default, and we verify that below.
+                cur.execute(
+                    sql.SQL(f"CREATE ROLE {{}} WITH LOGIN PASSWORD {{}} {base}").format(
+                        ident, sql.Literal(password)
+                    )
+                )
+        cur.execute(
+            "select rolsuper or rolbypassrls or rolcreatedb or rolcreaterole or not rolcanlogin "
+            "from pg_roles where rolname = %s",
+            (role,),
+        )
         if cur.fetchone()[0]:
-            raise RuntimeError(f"Role {role} can bypass row-level security; refusing to continue.")
+            raise RuntimeError(f"Role {role} has unsafe attributes; refusing to continue.")
         cur.execute("select current_database()")
         db = sql.Identifier(cur.fetchone()[0])
         cur.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(db, ident))
