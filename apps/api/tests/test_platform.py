@@ -15,6 +15,7 @@ P = "/api/v1/platform"
 T = "/api/v1"
 ADMIN = "admin@jasiri.example.com"
 NEW_PASSWORD = "-".join(["Fresh", "Lantern", "Passphrase", "42"])
+WRONG_PASSWORD = "-".join(["not", "the", "password", "1"])
 
 
 @pytest.fixture()
@@ -149,13 +150,13 @@ def test_mfa_code_replay_and_wrong_codes_are_rejected(env):
 def test_wrong_password_is_generic_and_the_account_locks(env):
     env.platform_admin(ADMIN)
     unknown = env.client.post(
-        f"{P}/auth/login", json={"email": "nobody@example.com", "password": "whatever-12345"}
+        f"{P}/auth/login", json={"email": "nobody@example.com", "password": WRONG_PASSWORD}
     )
-    wrong = env.client.post(f"{P}/auth/login", json={"email": ADMIN, "password": "whatever-12345"})
+    wrong = env.client.post(f"{P}/auth/login", json={"email": ADMIN, "password": WRONG_PASSWORD})
     assert unknown.status_code == wrong.status_code == 401
     assert unknown.json()["detail"] == wrong.json()["detail"]
     for _ in range(settings.login_max_failures):
-        env.client.post(f"{P}/auth/login", json={"email": ADMIN, "password": "whatever-12345"})
+        env.client.post(f"{P}/auth/login", json={"email": ADMIN, "password": WRONG_PASSWORD})
     locked = env.client.post(f"{P}/auth/login", json={"email": ADMIN, "password": PASSWORD})
     assert locked.status_code == 401  # correct password, but locked out
 

@@ -8,10 +8,14 @@ Enforced on the server for every request (hiding a button is never authorization
 
 | Actor | Can create | Cannot |
 |---|---|---|
-| **Platform administrator** (JasiriHub, via `python -m app.cli`, never over HTTP) | tenants, owners, service entitlements, suspend/reactivate tenants | — |
+| **Platform administrator** (JasiriHub: the web console at `#/platform`, or `python -m app.cli`) | tenants, owners, service entitlements, suspend/reactivate tenants, reset a user's password or two-step verification | create other platform administrators over the web (CLI only) |
 | **Owner** (one per business, or more if added by the platform admin) | `staff` and `read_only` users in their own business; reset their passwords/MFA; disable them | create owners, edit/disable owners or themselves, touch other businesses |
 | **Staff** | nobody | create or manage users |
 | **Read-only** | nobody | change anything |
+
+Platform administrators are a separate identity from every business user (own table, own token type, own
+database role). They need a temporary password changed at first sign-in **and** two-step verification before
+the console unlocks, and the first administrator is created only with the CLI. See `docs/PLATFORM_CONSOLE.md`.
 
 New users get a one-time temporary password (shown once to the creator) and must change it at first
 sign-in; until then every endpoint except `/auth/me`, `/auth/change-password` and `/auth/logout` refuses them.

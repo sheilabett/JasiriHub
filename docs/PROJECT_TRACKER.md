@@ -1,6 +1,6 @@
 # JasiriHub Project Tracker
 
-**Tracker version:** 1.7  
+**Tracker version:** 1.8  
 **Updated:** 15 December 2026  
 **Pilot:** One Kenyan clothing retailer  
 **Delivery approach:** Managed pilot first; productise repeatable workflows into SaaS.
@@ -92,6 +92,7 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | P2-17 | Draft ToS, privacy policy, DPA; confirm controller/processor and ODPC position with counsel (spec 21) | Ready | Documents reviewed by counsel before pilot data is processed |
 | P2-18 | Confirm NFR targets with pilot shop and budget (spec 17) | Ready | NFR table marked Decided |
 | P2-19 | Tenant payment methods: model, owner-only audited CRUD, bilingual instructions, payout-change alerts (spec 18.1, PAY-04/05) | Done (branch phase-2) | Tenant payment methods: per-type validation, bilingual instructions, owner-only, audited, payout-change alert to platform admin |
+| P2-20 | Platform-admin web console: separate identity, mandatory MFA, dedicated DB role, business/owner/service management, audit (spec 31) | Done (branch admin-console) | 338 API tests on SQLite and Postgres incl. role-confinement tests; 60 dashboard tests; real-client-to-real-API run on scratch Postgres. Not yet enabled in production: needs migration 0007, role provisioning and PLATFORM_DATABASE_URL (docs/PLATFORM_CONSOLE.md) |
 
 ## Phase 3 — WhatsApp channel
 **Phase status: Not started.**
