@@ -46,6 +46,9 @@ def verify(
 @router.post("/whatsapp")
 async def receive(request: Request, background: BackgroundTasks, db: Session = Depends(get_db)) -> Response:
     client = request.client.host if request.client else "unknown"
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_BODY:
+        raise ApiError(413, "Payload too large.", "payload_too_large")  # refuse before reading it all
     raw = await request.body()  # signature must be checked against the exact bytes received
     if len(raw) > MAX_BODY:
         raise ApiError(413, "Payload too large.", "payload_too_large")

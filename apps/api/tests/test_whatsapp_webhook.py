@@ -197,3 +197,10 @@ def test_conversation_rows_exist_after_processing(two_shops):
     assert customer.phone_e164 == "+254711000001" and customer.display_name == "Jane Wanjiru"
     [conv] = env.rows(Conversation)
     assert conv.status == "bot" and conv.last_customer_message_at is not None
+
+
+def test_oversized_declared_body_is_refused_before_reading(two_shops):
+    r = two_shops.client.post(
+        URL, content=b"{}", headers={"Content-Length": "2000000", "Content-Type": "application/json"}
+    )
+    assert r.status_code in (400, 413)

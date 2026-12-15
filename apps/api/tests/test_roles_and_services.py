@@ -219,3 +219,24 @@ def test_entitlements_are_per_tenant_and_changeable_only_by_the_platform_admin(e
 def test_cli_rejects_unknown_services():
     with pytest.raises(SystemExit):
         cli._services("catalogue,teleportation")
+
+
+def test_security_headers_and_no_caching_of_auth_responses(env):
+    env.tenant("shop-a")
+    env.user("shop-a", "owner@a.example.com")
+    r = env.client.post(
+        f"{API}/auth/login", json={"email": "owner@a.example.com", "password": "Correct-Horse-Battery-9"}
+    )
+    assert r.headers["cache-control"] == "no-store" and r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["referrer-policy"] == "no-referrer"
+    assert "cache-control" not in env.client.get("/health").headers or "no-store" not in env.client.get(
+        "/health"
+    ).headers.get("cache-control", "")
+
+
+def test_cors_does_not_allow_credentialed_cross_site_requests(env):
+    r = env.client.options(
+        f"{API}/auth/login",
+        headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "POST"},
+    )
+    assert r.headers.get("access-control-allow-credentials") != "true"
