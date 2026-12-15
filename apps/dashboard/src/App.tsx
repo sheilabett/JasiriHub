@@ -8,7 +8,9 @@ import { config } from "./config";
 import { resolveRoute, routeAccess } from "./permissions";
 import { useHashPath } from "./router";
 import { AcceptInvitePage, inviteTokenFromPath } from "./pages/AcceptInvite";
+import { AccountRestricted } from "./pages/AccountRestricted";
 import { ActivityPage } from "./pages/Activity";
+import { SignupPage } from "./pages/Signup";
 import { CataloguePage } from "./pages/Catalogue";
 import { DeliveryZonesPage, LocationsPage } from "./pages/OrderSetup";
 import { ConversationPage, ConversationsPage } from "./pages/Conversations";
@@ -93,6 +95,7 @@ function Gate() {
   }
   if (state.status === "anonymous" || state.status === "mfa") return <SignIn />;
   if (state.profile.must_change_password) return <ForcePasswordChange />;
+  if (state.profile.subscription?.restriction) return <AccountRestricted />;
   return <Shell />;
 }
 
@@ -106,6 +109,10 @@ export default function App({ baseUrl = config.apiBaseUrl, store, fetchImpl }: A
   const tokenStore = useMemo(() => store ?? createLocalTokenStore(), [store]);
   const [path] = useHashPath();
   if (!baseUrl) return <NotConnected />;
+  // Public signup needs no session either.
+  if (path === "signup" || path === "signup/") {
+    return <SignupPage baseUrl={baseUrl} {...(fetchImpl ? { fetchImpl } : {})} />;
+  }
   // An owner opening their invitation link has no session yet: show the set-password page before anything else.
   const inviteToken = inviteTokenFromPath(path);
   if (inviteToken) return <AcceptInvitePage token={inviteToken} baseUrl={baseUrl} {...(fetchImpl ? { fetchImpl } : {})} />;

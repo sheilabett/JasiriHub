@@ -81,3 +81,8 @@ change it when you have a custom domain. Migration `0008` adds the owner phone a
 
 Business users: at least 6 characters and one capital letter (and not their email name or a common password).
 Platform administrators keep the 12-character rule, because they can create and suspend every business.
+
+## Businesses that sign up themselves
+
+See [`SELF_SERVE_SIGNUP.md`](SELF_SERVE_SIGNUP.md). They arrive as **Awaiting approval**; Approve switches on the
+plan's services, Reject blocks them, and **Confirm payment received** ends a trial limit.

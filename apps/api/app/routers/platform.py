@@ -72,6 +72,14 @@ class StatusIn(_In):
     status: str = Field(min_length=1, max_length=20)
 
 
+class RejectIn(_In):
+    reason: str | None = Field(default=None, max_length=300)
+
+
+class PaymentIn(_In):
+    payment_reference: str | None = Field(default=None, max_length=100)
+
+
 class OwnerIn(_In):
     email: str = Field(min_length=3, max_length=254)
     name: str = Field(min_length=1, max_length=200)
@@ -373,6 +381,10 @@ def _summaries(db: Session, tenants: list[Tenant]) -> list[dict]:
             "status": t.status,
             "created_at": t.created_at.isoformat(),
             "services": sorted(services[t.id]),
+            "plan": t.plan,
+            "billing_mode": t.billing_mode,
+            "restriction": t.restriction(),
+            "trial_ends_at": t.trial_ends_at.isoformat() if t.trial_ends_at else None,
             "owner_count": owners[t.id],
             "user_count": users[t.id],
         }
@@ -404,6 +416,16 @@ def _detail(db: Session, tenant: Tenant) -> dict:
         "contact_phone": tenant.contact_phone,
         "contact_email": tenant.contact_email,
         "created_at": tenant.created_at.isoformat(),
+        "plan": tenant.plan,
+        "billing_mode": tenant.billing_mode,
+        "payment_reference": tenant.payment_reference,
+        "payment_confirmed_at": tenant.payment_confirmed_at.isoformat()
+        if tenant.payment_confirmed_at
+        else None,
+        "trial_ends_at": tenant.trial_ends_at.isoformat() if tenant.trial_ends_at else None,
+        "approved_at": tenant.approved_at.isoformat() if tenant.approved_at else None,
+        "rejected_reason": tenant.rejected_reason,
+        "restriction": tenant.restriction(),
         "services": platform_ops.service_keys(db, tenant.id),
         "users": [_user_row(u, m) for u, m in rows],
     }
@@ -460,10 +482,13 @@ def list_services(_: PlatformAdmin = Depends(admin_full)) -> list[dict]:
 @router.get("/tenants")
 def list_tenants(
     q: str | None = Query(None, max_length=60),
+    status: str | None = Query(None, pattern="^(pending|active|suspended|rejected)$"),
     _: PlatformAdmin = Depends(admin_full),
     db: Session = Depends(get_platform_db),
 ) -> dict:
     query = select(Tenant).order_by(Tenant.created_at.desc()).limit(200)
+    if status:
+        query = query.where(Tenant.status == status)
     if q and q.strip():
         like = "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         query = query.where(Tenant.name.ilike(like, escape="\\") | Tenant.slug.ilike(like, escape="\\"))
@@ -534,6 +559,55 @@ def set_status(
         platform_ops.set_tenant_status(db, tenant, payload.status, admin.id)
     db.commit()
     _alert(background, admin, f"set status to {payload.status}", tenant)
+    return _detail(db, tenant)
+
+
+@router.post("/tenants/{tenant_id}/approve")
+def approve_business(
+    tenant_id: str,
+    background: BackgroundTasks,
+    admin: PlatformAdmin = Depends(admin_full),
+    db: Session = Depends(get_platform_db),
+) -> dict:
+    """Approve a self-signed-up business: switch on its plan's services and start its trial or paid time."""
+    tenant = _tenant(db, tenant_id)
+    with _problems():
+        services = platform_ops.approve_business(db, tenant, admin.id)
+    db.commit()
+    _alert(background, admin, "approved a business", tenant, "services: " + ", ".join(services))
+    return _detail(db, tenant)
+
+
+@router.post("/tenants/{tenant_id}/reject")
+def reject_business(
+    tenant_id: str,
+    payload: RejectIn,
+    background: BackgroundTasks,
+    admin: PlatformAdmin = Depends(admin_full),
+    db: Session = Depends(get_platform_db),
+) -> dict:
+    tenant = _tenant(db, tenant_id)
+    with _problems():
+        platform_ops.reject_business(db, tenant, payload.reason, admin.id)
+    db.commit()
+    _alert(background, admin, "rejected a business", tenant)
+    return _detail(db, tenant)
+
+
+@router.post("/tenants/{tenant_id}/confirm-payment")
+def confirm_payment(
+    tenant_id: str,
+    payload: PaymentIn,
+    background: BackgroundTasks,
+    admin: PlatformAdmin = Depends(admin_full),
+    db: Session = Depends(get_platform_db),
+) -> dict:
+    """A trial business has paid: lift the trial limit (also re-opens an expired trial)."""
+    tenant = _tenant(db, tenant_id)
+    with _problems():
+        platform_ops.confirm_payment(db, tenant, payload.payment_reference, admin.id)
+    db.commit()
+    _alert(background, admin, "confirmed a payment", tenant)
     return _detail(db, tenant)
 
 

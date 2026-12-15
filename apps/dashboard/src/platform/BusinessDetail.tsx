@@ -20,14 +20,62 @@ import { ROLE_LABEL, formatDateTime } from "../format";
 import { href } from "../router";
 import type { TenantDetail, TenantUserRow } from "./api";
 import { usePlatform } from "./context";
+import { PLAN_LABEL, StatusBadge } from "./Businesses";
 
 interface Temp {
   email: string;
   password: string;
 }
 
+function TextDialog({
+  title,
+  label,
+  confirmLabel,
+  danger,
+  busy,
+  error,
+  onClose,
+  onConfirm,
+}: {
+  title: string;
+  label: string;
+  confirmLabel: string;
+  danger?: boolean;
+  busy: boolean;
+  error: unknown;
+  onClose(): void;
+  onConfirm(text: string): void;
+}) {
+  const [text, setText] = useState("");
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onConfirm(text.trim());
+        }}
+      >
+        <ErrorNotice error={error as never} />
+        <TextField label={label} value={text} onChange={(e) => setText(e.target.value)} />
+        <div className="row">
+          <Button type="submit" variant={danger ? "danger" : "primary"} busy={busy}>
+            {confirmLabel}
+          </Button>
+          <Button variant="link" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 type Pending =
   | { kind: "suspend" }
+  | { kind: "approve" }
+  | { kind: "reject" }
+  | { kind: "confirm-payment" }
   | { kind: "remove-services" }
   | { kind: "reset-password"; user: TenantUserRow }
   | { kind: "reset-mfa"; user: TenantUserRow }
@@ -139,6 +187,31 @@ export function BusinessDetailPage({ id }: { id: string }) {
       setPending(null);
     }
   };
+  const approve = async () => {
+    if (!tenant) return;
+    const next = await action.run(() => api.approve(tenant.id));
+    if (next) {
+      apply(next);
+      setPending(null);
+      load.reload();
+    }
+  };
+  const reject = async (reason: string) => {
+    if (!tenant) return;
+    const next = await action.run(() => api.reject(tenant.id, reason));
+    if (next) {
+      apply(next);
+      setPending(null);
+    }
+  };
+  const confirmPayment = async (reference: string) => {
+    if (!tenant) return;
+    const next = await action.run(() => api.confirmPayment(tenant.id, reference));
+    if (next) {
+      apply(next);
+      setPending(null);
+    }
+  };
   const resetPassword = async (user: TenantUserRow) => {
     if (!tenant) return;
     const result = await action.run(() => api.resetPassword(tenant.id, user.id));
@@ -194,6 +267,8 @@ export function BusinessDetailPage({ id }: { id: string }) {
   }
 
   const suspended = tenant.status === "suspended";
+  const awaiting = tenant.status === "pending";
+  const rejected = tenant.status === "rejected";
   const confirmError = pending ? action.error : null;
 
   return (
@@ -205,7 +280,14 @@ export function BusinessDetailPage({ id }: { id: string }) {
         title={tenant.name}
         intro={`Slug: ${tenant.slug} · created ${formatDateTime(tenant.created_at)}`}
         actions={
-          suspended ? (
+          awaiting ? (
+            <>
+              <Button onClick={() => setPending({ kind: "approve" })}>Approve business</Button>
+              <Button variant="danger" onClick={() => setPending({ kind: "reject" })}>
+                Reject
+              </Button>
+            </>
+          ) : rejected ? null : suspended ? (
             <Button busy={action.pending && !pending} onClick={() => void setStatus("active")}>
               Reactivate business
             </Button>
@@ -216,6 +298,22 @@ export function BusinessDetailPage({ id }: { id: string }) {
           )
         }
       />
+      {awaiting ? (
+        <Notice kind="warning">
+          This business signed up itself and is waiting for you. The owner can sign in but cannot use anything, and no
+          services are on until you approve it.
+        </Notice>
+      ) : null}
+      {rejected ? (
+        <Notice kind="warning">
+          Rejected{tenant.rejected_reason ? `: ${tenant.rejected_reason}` : "."} Nobody in this business can sign in.
+        </Notice>
+      ) : null}
+      {tenant.restriction === "trial_expired" ? (
+        <Notice kind="warning">
+          The free trial has ended. The owner can sign in but cannot use anything until you confirm their payment.
+        </Notice>
+      ) : null}
       {suspended ? (
         <Notice kind="warning">This business is suspended. Nobody in it can sign in until you reactivate it.</Notice>
       ) : null}
@@ -229,7 +327,7 @@ export function BusinessDetailPage({ id }: { id: string }) {
           <div>
             <dt>Status</dt>
             <dd>
-              <Badge tone={suspended ? "warn" : "good"}>{suspended ? "Suspended" : "Active"}</Badge>
+              <StatusBadge status={tenant.status} restriction={tenant.restriction} />
             </dd>
           </div>
           <div>
@@ -250,6 +348,45 @@ export function BusinessDetailPage({ id }: { id: string }) {
           </div>
         </dl>
       </section>
+
+      {tenant.plan ? (
+        <section className="panel" aria-labelledby="plan-title">
+          <h2 id="plan-title">Subscription</h2>
+          <dl className="facts">
+            <div>
+              <dt>Plan</dt>
+              <dd>{PLAN_LABEL[tenant.plan]}</dd>
+            </div>
+            <div>
+              <dt>Chose</dt>
+              <dd>{tenant.billing_mode === "paid" ? "Pay now" : "Free trial"}</dd>
+            </div>
+            <div>
+              <dt>Payment reference</dt>
+              <dd>{tenant.payment_reference ?? "None given"}</dd>
+            </div>
+            <div>
+              <dt>Payment confirmed</dt>
+              <dd>{tenant.payment_confirmed_at ? formatDateTime(tenant.payment_confirmed_at) : "No"}</dd>
+            </div>
+            <div>
+              <dt>Approved</dt>
+              <dd>{tenant.approved_at ? formatDateTime(tenant.approved_at) : "Not yet"}</dd>
+            </div>
+            {tenant.trial_ends_at ? (
+              <div>
+                <dt>Trial ends</dt>
+                <dd>{formatDateTime(tenant.trial_ends_at)}</dd>
+              </div>
+            ) : null}
+          </dl>
+          {tenant.status === "active" && !tenant.payment_confirmed_at ? (
+            <Button variant="secondary" onClick={() => setPending({ kind: "confirm-payment" })}>
+              Confirm payment received
+            </Button>
+          ) : null}
+        </section>
+      ) : null}
 
       <section className="panel" aria-labelledby="services-title">
         <h2 id="services-title">Services</h2>
@@ -367,6 +504,44 @@ export function BusinessDetailPage({ id }: { id: string }) {
         <AddOwnerDialog tenantId={tenant.id} onClose={() => setAddingOwner(false)} onCreated={(i) => { setInvite(i); load.reload(); }} />
       ) : null}
 
+      {pending?.kind === "approve" && tenant.plan ? (
+        <ConfirmDialog
+          title="Approve this business?"
+          message={`The ${PLAN_LABEL[tenant.plan]} plan's services switch on now. ${
+            tenant.billing_mode === "paid"
+              ? `Check that payment reference "${tenant.payment_reference ?? "(none)"}" really arrived: approving marks it as paid.`
+              : "Their free trial starts now and lasts one day."
+          }`}
+          confirmLabel="Approve and switch on services"
+          busy={action.pending}
+          error={confirmError}
+          onClose={() => setPending(null)}
+          onConfirm={() => void approve()}
+        />
+      ) : null}
+      {pending?.kind === "reject" ? (
+        <TextDialog
+          title="Reject this business"
+          label="Reason (optional, shown to the owner)"
+          confirmLabel="Reject business"
+          danger
+          busy={action.pending}
+          error={confirmError}
+          onClose={() => setPending(null)}
+          onConfirm={(reason) => void reject(reason)}
+        />
+      ) : null}
+      {pending?.kind === "confirm-payment" ? (
+        <TextDialog
+          title="Confirm payment received"
+          label="Payment reference (optional)"
+          confirmLabel="Mark as paid"
+          busy={action.pending}
+          error={confirmError}
+          onClose={() => setPending(null)}
+          onConfirm={(reference) => void confirmPayment(reference)}
+        />
+      ) : null}
       {pending?.kind === "suspend" ? (
         <ConfirmDialog
           title="Suspend this business?"

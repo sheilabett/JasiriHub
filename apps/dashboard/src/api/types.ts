@@ -24,6 +24,19 @@ export interface Profile {
   role: Role;
   must_change_password: boolean;
   services: ServiceInfo[];
+  /** Where a self-signed-up business stands. Absent only for responses from an older server. */
+  subscription?: Subscription;
+}
+
+export interface Subscription {
+  status: "pending" | "active" | "suspended" | "rejected";
+  restriction: "pending" | "trial_expired" | null;
+  plan: "standard" | "premium" | null;
+  billing_mode: "trial" | "paid" | null;
+  payment_reference_on_file: boolean;
+  payment_confirmed: boolean;
+  trial_ends_at: string | null;
+  rejected_reason: string | null;
 }
 
 export interface AuthSuccess extends Profile {

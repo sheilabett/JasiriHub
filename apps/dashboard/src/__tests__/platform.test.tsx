@@ -49,6 +49,10 @@ const SHOP: TenantSummary = {
   name: "Mama Njeri Fashions",
   slug: "mama-njeri-fashions",
   status: "active",
+  plan: null,
+  billing_mode: null,
+  restriction: null,
+  trial_ends_at: null,
   created_at: "2026-12-01T08:00:00Z",
   services: ["catalogue", "whatsapp_ai"],
   owner_count: 1,
@@ -64,6 +68,14 @@ const DETAIL: TenantDetail = {
   default_language: "en",
   contact_phone: null,
   contact_email: null,
+  plan: null,
+  billing_mode: null,
+  payment_reference: null,
+  payment_confirmed_at: null,
+  trial_ends_at: null,
+  approved_at: null,
+  rejected_reason: null,
+  restriction: null,
   created_at: "2026-12-01T08:00:00Z",
   services: ["catalogue", "sales_payments"],
   users: [
@@ -461,5 +473,101 @@ describe("tenant app is unaffected", () => {
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.queryByText("JasiriHub platform admin")).not.toBeInTheDocument();
     expect(calls.some((c) => c.path.startsWith(P))).toBe(false);
+  });
+});
+
+describe("businesses waiting for approval", () => {
+  const PENDING: TenantDetail = {
+    ...DETAIL,
+    status: "pending",
+    plan: "premium",
+    billing_mode: "paid",
+    payment_reference: "MPESA-77",
+    restriction: "pending",
+    services: [],
+  };
+
+  it("filters the list to businesses waiting for approval", async () => {
+    const { user, calls } = setup({
+      [`GET ${P}/tenants`]: (call) =>
+        json({ items: call.url.includes("status=pending") ? [{ ...SHOP, status: "pending", plan: "standard", restriction: "pending" }] : [SHOP] }),
+    });
+    await signIn(user);
+    await screen.findByText("Mama Njeri Fashions");
+    await user.click(screen.getByLabelText("Only businesses waiting for approval"));
+    expect(await screen.findByText("Awaiting approval")).toBeInTheDocument();
+    expect(calls.some((c) => c.url.includes("status=pending"))).toBe(true);
+  });
+
+  it("shows the owner's choices and approves after a confirmation naming the payment reference", async () => {
+    let approved = false;
+    const { user } = setup(
+      {
+        [`GET ${P}/tenants/t1`]: () => json(approved ? { ...PENDING, status: "active", restriction: null, services: ["catalogue", "orders", "whatsapp_ai"] } : PENDING),
+        [`POST ${P}/tenants/t1/approve`]: () => {
+          approved = true;
+          return json({ ...PENDING, status: "active", restriction: null, services: ["catalogue", "orders", "whatsapp_ai"] });
+        },
+      },
+      "#/platform/businesses/t1",
+    );
+    await signIn(user);
+    expect(await screen.findByText("MPESA-77")).toBeInTheDocument();
+    expect(screen.getByText("Premium")).toBeInTheDocument();
+    expect(screen.getByText(/waiting for you/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Suspend business" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Approve business" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/MPESA-77/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Approve and switch on services" }));
+    await waitFor(() => expect(screen.queryByText(/waiting for you/)).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Suspend business" })).toBeInTheDocument();
+  });
+
+  it("rejects with a reason", async () => {
+    const sent = vi.fn();
+    const { user } = setup(
+      {
+        [`GET ${P}/tenants/t1`]: () => json(PENDING),
+        [`POST ${P}/tenants/t1/reject`]: (call) => {
+          sent(call.body);
+          return json({ ...PENDING, status: "rejected", rejected_reason: "Not a real shop", restriction: null });
+        },
+      },
+      "#/platform/businesses/t1",
+    );
+    await signIn(user);
+    await user.click(await screen.findByRole("button", { name: "Reject" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/Reason/), "Not a real shop");
+    await user.click(within(dialog).getByRole("button", { name: "Reject business" }));
+    expect(await screen.findByText(/Not a real shop/)).toBeInTheDocument();
+    expect(sent).toHaveBeenCalledWith({ reason: "Not a real shop" });
+  });
+
+  it("confirms payment for an active trial", async () => {
+    const sent = vi.fn();
+    const trial: TenantDetail = {
+      ...DETAIL, plan: "standard", billing_mode: "trial", trial_ends_at: "2026-12-16T08:00:00Z", restriction: "trial_expired",
+    };
+    const { user } = setup(
+      {
+        [`GET ${P}/tenants/t1`]: () => json(trial),
+        [`POST ${P}/tenants/t1/confirm-payment`]: (call) => {
+          sent(call.body);
+          return json({ ...trial, billing_mode: "paid", payment_confirmed_at: "2026-12-16T09:00:00Z", restriction: null });
+        },
+      },
+      "#/platform/businesses/t1",
+    );
+    await signIn(user);
+    expect(await screen.findByText(/free trial has ended/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Confirm payment received" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/Payment reference/), "MPESA-99");
+    await user.click(within(dialog).getByRole("button", { name: "Mark as paid" }));
+    await waitFor(() => expect(screen.queryByText(/free trial has ended/)).not.toBeInTheDocument());
+    expect(sent).toHaveBeenCalledWith({ payment_reference: "MPESA-99" });
   });
 });

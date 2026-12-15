@@ -159,6 +159,19 @@ def test_suspended_tenant_events_are_ignored_not_answered(shop):
     assert shop.rows(Message) == [] and shop.rows(WebhookEvent)[0].status == "ignored"
 
 
+def test_an_expired_trial_is_ignored_like_a_suspended_business(shop):
+    receive(shop)
+    with shop.admin() as db:
+        from app.models import Tenant
+
+        tenant = db.query(Tenant).filter_by(slug="shop-a").one()
+        tenant.billing_mode = "trial"
+        tenant.trial_ends_at = datetime.now(UTC) - timedelta(minutes=1)
+        db.commit()
+    worker.run_once(shop.factory)
+    assert shop.rows(Message) == [] and shop.rows(WebhookEvent)[0].status == "ignored"
+
+
 def test_two_workers_at_once_never_double_process(shop):
     if not shop.postgres:
         pytest.skip("needs real concurrent transactions (FOR UPDATE SKIP LOCKED)")

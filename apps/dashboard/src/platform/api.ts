@@ -25,11 +25,18 @@ export interface AdminTokens {
 
 export type LoginResult = AdminTokens | { mfa_required: true; mfa_token: string };
 
+export type TenantStatus = "pending" | "active" | "suspended" | "rejected";
+export type PlanKey = "standard" | "premium";
+
 export interface TenantSummary {
   id: string;
   name: string;
   slug: string;
-  status: "active" | "suspended";
+  status: TenantStatus;
+  plan: PlanKey | null;
+  billing_mode: "trial" | "paid" | null;
+  restriction: "pending" | "trial_expired" | null;
+  trial_ends_at: string | null;
   created_at: string;
   services: string[];
   owner_count: number;
@@ -63,7 +70,15 @@ export interface TenantDetail {
   id: string;
   name: string;
   slug: string;
-  status: "active" | "suspended";
+  status: TenantStatus;
+  plan: PlanKey | null;
+  billing_mode: "trial" | "paid" | null;
+  payment_reference: string | null;
+  payment_confirmed_at: string | null;
+  trial_ends_at: string | null;
+  approved_at: string | null;
+  rejected_reason: string | null;
+  restriction: "pending" | "trial_expired" | null;
   currency: string;
   default_language: string;
   contact_phone: string | null;
@@ -168,9 +183,25 @@ export class PlatformClient {
   services() {
     return this.send<ServiceInfo[]>("GET", "/services");
   }
-  tenants(q: string) {
-    const query = q ? `?q=${encodeURIComponent(q)}` : "";
+  tenants(q: string, status?: TenantStatus) {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (status) params.set("status", status);
+    const query = params.toString() ? `?${params.toString()}` : "";
     return this.send<{ items: TenantSummary[] }>("GET", `/tenants${query}`);
+  }
+  approve(id: string) {
+    return this.send<TenantDetail>("POST", `/tenants/${encodeURIComponent(id)}/approve`);
+  }
+  reject(id: string, reason: string) {
+    return this.send<TenantDetail>("POST", `/tenants/${encodeURIComponent(id)}/reject`, reason ? { reason } : {});
+  }
+  confirmPayment(id: string, paymentReference: string) {
+    return this.send<TenantDetail>(
+      "POST",
+      `/tenants/${encodeURIComponent(id)}/confirm-payment`,
+      paymentReference ? { payment_reference: paymentReference } : {},
+    );
   }
   createTenant(input: NewTenant) {
     return this.send<{
