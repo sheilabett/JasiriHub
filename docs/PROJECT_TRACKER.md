@@ -1,6 +1,6 @@
 # JasiriHub Project Tracker
 
-**Tracker version:** 1.2  
+**Tracker version:** 1.3  
 **Updated:** 15 December 2026  
 **Pilot:** One Kenyan clothing retailer  
 **Delivery approach:** Managed pilot first; productise repeatable workflows into SaaS.
@@ -45,20 +45,24 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 
 | ID | Work item | Status | Acceptance evidence / next action |
 |---|---|---|---|
-| P1-01 | React website scaffold and landing page | Done | Review locally on desktop and mobile |
-| P1-02 | Configure public contact details | In progress | Business WhatsApp number and email set as GitHub repo variables (not in code); visible on site after next Pages deploy |
-| P1-03 | FastAPI app and liveness endpoint | Done | Verify /health returns HTTP 200 locally |
-| P1-04 | API automated tests | Done | pytest: 10 passing locally; CI green on commit de7ec28 (API + website jobs) |
-| P1-05 | Local PostgreSQL Compose service | Done | Start with Docker and verify healthy; no app DB integration claimed |
-| P1-06 | GitHub Actions CI workflow | Done | CI run 49414796531 passed (api, website). Extended with lint, PostgreSQL migration check, `npm ci`, npm audit, gitleaks; confirm next run |
+| P1-01 | React website scaffold and landing page | Done | Live at https://sheilabett.github.io/JasiriHub/; desktop/mobile review still open under P1-08 |
+| P1-02 | Configure public contact details | Done | WhatsApp number and email set as GitHub repo variables (not in code) and present in the live bundle (verified 15 Dec 2026) |
+| P1-03 | FastAPI app and liveness endpoint | Done | /health returns 200 locally and on production (Render); /ready checks the database |
+| P1-04 | API automated tests | Done | pytest: 16 passing; runs in CI on every push |
+| P1-05 | Local PostgreSQL Compose service | In progress | Compose file written but never run (Docker not installed). Supabase is the working database; decide whether to verify or drop local Compose |
+| P1-06 | GitHub Actions CI workflow | Done | CI green on main after dependency updates (15 Dec 2026): ruff, pytest, Postgres migration up/down/up, npm ci build, npm audit, gitleaks |
 | P1-07 | Website production build | Done | `npm run build` succeeds locally and in CI |
 | P1-08 | Responsive/content review | Ready | Review phone, tablet and desktop; inspect links and accessibility |
-| P1-09 | Secret/repository hygiene | In progress | Ensure no .env, credentials or customer data are tracked |
-| P1-10 | Deploy public website | Not started | Deploy after build, content and contact review |
-| P1-11 | Commit npm lockfile; CI uses `npm ci`; add lint/type checks, dependency and secret scanning | In progress | Lockfile committed, `npm ci`, ruff, npm audit, gitleaks and Dependabot added; confirm green CI run |
-| P1-12 | Pass contact variables to Pages deploy; replace alert fallback on contact form | In progress | Pages workflow passes repository variables; form uses own API with graceful fallback. Set the three repo variables and host the API to finish |
-| P1-13 | Reconcile website scope with docs (services, demonstrations, client-area page) | In progress | Client-area page already says coming soon; services/demos wording kept as written per owner decision |
+| P1-09 | Secret/repository hygiene | In progress | Gitleaks passes in CI; no .env tracked. Open: rotate admin DB password (printed in a session) and delete stray DB_PASSWORD line from local .env |
+| P1-10 | Deploy public website | Done | Website deployed to GitHub Pages; redeploy verified after Actions upgrades; live form uses the Render API |
+| P1-11 | Commit npm lockfile; CI uses `npm ci`; add lint/type checks, dependency and secret scanning | Done | Lockfile, `npm ci`, ruff, audit, gitleaks, Dependabot live. 8 safe Dependabot PRs merged (Actions, email-validator, pydantic-settings, ruff); CI and deploy green afterwards |
+| P1-12 | Pass contact variables to Pages deploy; replace alert fallback on contact form | Done | Repo variables feed the Pages build; form posts to https://jasirihub-api.onrender.com with fallback and slow-start message; write path tested end to end |
+| P1-13 | Reconcile website scope with docs (services, demonstrations, client-area page) | Done | Client-area page says coming soon; service wording kept as written by owner decision |
 | P1-14 | New-enquiry email alert to owner (Resend) | Done | Live test passed 15 Dec 2026: enquiry on production API emailed to owner; test row deleted |
+
+**Held Dependabot updates (review individually, majors may break):** SQLAlchemy 2.1 (#8), FastAPI >=0.168 (#14), Vite 5→8 (#6), @vitejs/plugin-react 4→6 (#11), React/React-DOM (#13, #10), TypeScript 5→7 (#15).
+
+**Remaining before Phase 1 can close:** P1-08 responsive/content review (owner, on phone/tablet/desktop) and P1-09 password rotation. P1-05 is optional.
 
 **Phase 1 exit gate:** API tests pass; website build succeeds; local API and website run; responsive review is recorded; CI passes; no secrets are tracked. Deployment is separate and requires approval after public contact details are ready.
 
