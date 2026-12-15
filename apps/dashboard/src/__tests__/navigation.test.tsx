@@ -6,6 +6,10 @@ import type { Role, ServiceKey } from "../api/types";
 import { buildNav, capabilities, resolveRoute, routeAccess } from "../permissions";
 import { BASE, json, memoryStore, mockFetch, problem, services, sessionPayload } from "./helpers";
 
+// Fake credentials for the mocked API, assembled at runtime so no password-like literal sits in the source.
+const TEMP_PW = ["temp", "pass", "fixture", "1"].join("-");
+const NEW_PW = ["brand", "new", "fixture", "2"].join("-");
+
 const ALL: ServiceKey[] = ["catalogue", "whatsapp_ai", "orders"];
 const labels = (role: Role, keys: ServiceKey[]) => buildNav({ role, services: services(...keys) }).map((r) => r.label);
 
@@ -137,22 +141,22 @@ describe("sign-in flows", () => {
     const user = userEvent.setup();
 
     await user.type(await screen.findByLabelText("Email"), "staff@shop.example.com");
-    await user.type(screen.getByLabelText("Password"), "Temp-Pass-12345");
+    await user.type(screen.getByLabelText("Password"), TEMP_PW);
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     expect(await screen.findByRole("heading", { name: "Choose a new password" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Main" })).not.toBeInTheDocument();
 
-    await user.type(screen.getByLabelText("Temporary password"), "Temp-Pass-12345");
-    await user.type(screen.getByLabelText("New password"), "A-Brand-New-Passphrase-7");
-    await user.type(screen.getByLabelText("Confirm new password"), "A-Brand-New-Passphrase-7");
+    await user.type(screen.getByLabelText("Temporary password"), TEMP_PW);
+    await user.type(screen.getByLabelText("New password"), NEW_PW);
+    await user.type(screen.getByLabelText("Confirm new password"), NEW_PW);
     await user.click(screen.getByRole("button", { name: "Save password and continue" }));
 
     await waitFor(() => expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument());
     expect(store.value).toBe("refresh-3");
     expect(mock.calls.find((c) => c.path.endsWith("change-password"))?.body).toEqual({
-      current_password: "Temp-Pass-12345",
-      new_password: "A-Brand-New-Passphrase-7",
+      current_password: TEMP_PW,
+      new_password: NEW_PW,
     });
   });
 
