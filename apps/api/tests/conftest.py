@@ -22,7 +22,7 @@ from app.config import settings
 from app.db import Base, get_db, get_engine, get_platform_db, get_platform_engine
 from app.main import app
 from app.models import Membership, PlatformAdmin, Tenant, TenantService, User
-from app.provisioning import PLATFORM_ROLE, ROLE, provision, provision_platform
+from app.provisioning import PLATFORM_ROLE, ROLE, UNSCOPED_TABLES, provision, provision_platform
 from app.ratelimit import enquiry_limiter
 from app.routers import auth as auth_router
 from app.routers import platform as auth_platform
@@ -85,6 +85,11 @@ def pg_ready():
     cfg = Config("alembic.ini")
     cfg.set_main_option("sqlalchemy.url", PG_ADMIN_URL)
     command.upgrade(cfg, "head")
+    # Managed hosts (Supabase's ensure_rls trigger) switch RLS on for every new table. Reproduce that, so
+    # the provisioning policies are exercised here and not first discovered on the hosted database.
+    with admin.connect() as conn:
+        for table in (*UNSCOPED_TABLES, "platform_admins"):
+            conn.execute(text(f"alter table {table} enable row level security"))
     provision(PG_ADMIN_URL, PG_APP_PASSWORD)
     provision_platform(PG_ADMIN_URL, PG_PLATFORM_PASSWORD)
     admin.dispose()

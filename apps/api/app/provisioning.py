@@ -45,9 +45,13 @@ TENANT_UPDATABLE = (
     "reservation_window_hours",
     "updated_at",
 )
-# Tables that carry an explicit RLS policy for the API role (RLS tables use tenant_isolation, which
-# applies to every role, so they need none).
-ENQUIRIES_POLICY_TABLES = ("enquiries",)
+# Tables that carry an explicit RLS policy for the API role. Tenant-owned tables use tenant_isolation,
+# which applies to every role, so they need none. These tables are read before a tenant is known (sign-in,
+# token refresh), so our own migrations leave RLS off and rely on restricted grants. Managed hosts such as
+# Supabase switch RLS on for every new table anyway, and with no policy a role then sees nothing: sign-in
+# would fail. The policy is limited to this role; the grants below it still decide what it may do.
+UNSCOPED_TABLES = ("tenants", "users", "tenant_users", "refresh_sessions")
+APP_POLICY_TABLES = ("enquiries", *UNSCOPED_TABLES)
 
 # ---- the platform-admin console role -------------------------------------------------------------
 # A second, separate role. The public tenant API can never create businesses, edit services or touch
@@ -98,7 +102,7 @@ PLATFORM_COLUMN_GRANTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ),
     ("refresh_sessions", UPD, ("revoked_at",)),
 )
-PLATFORM_POLICY_TABLES = ("tenant_services", "audit_logs")
+PLATFORM_POLICY_TABLES = ("tenant_services", "audit_logs", "platform_admins", *UNSCOPED_TABLES)
 PLATFORM_ROLE_TABLES = tuple(PLATFORM_GRANTS)
 
 
@@ -180,7 +184,7 @@ def provision(admin_url: str, password: str, role: str = ROLE) -> str:
     tables = dict(GRANTS)
     tables["tenants"] = (SEL,)
     columns = (("tenants", UPD, TENANT_UPDATABLE),)
-    return _provision(admin_url, password, role, tables, columns, "app_access", ENQUIRIES_POLICY_TABLES)
+    return _provision(admin_url, password, role, tables, columns, "app_access", APP_POLICY_TABLES)
 
 
 def provision_platform(admin_url: str, password: str, role: str = PLATFORM_ROLE) -> str:

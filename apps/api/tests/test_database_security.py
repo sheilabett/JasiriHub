@@ -183,3 +183,32 @@ def test_whatsapp_tables_are_never_deletable_by_the_app_role(pg, statement):
         with pytest.raises(DBAPIError) as err:
             s.execute(text(statement))
         assert "permission denied" in str(err.value)
+
+
+def test_roles_can_read_the_unscoped_tables_when_the_host_enables_rls_on_every_table(pg):
+    """Supabase switches RLS on for every new table. Sign-in and the console must still work there.
+
+    Without an explicit policy for each role these reads return nothing, and every login would fail
+    with "invalid credentials" even for a correct password.
+    """
+    env, ids = pg
+    env.user("shop-a", "owner@shop-a.example.com")
+    env.platform_admin("admin@jasiri.example.com")
+    with Session(env.app_engine) as s:
+        assert s.execute(text("select count(*) from tenants")).scalar() == 2
+        assert s.execute(text("select count(*) from users")).scalar() == 1
+        assert s.execute(text("select count(*) from tenant_users")).scalar() == 1
+    with Session(env.platform_engine) as s:
+        assert s.execute(text("select count(*) from platform_admins")).scalar() == 1
+        assert s.execute(text("select count(*) from tenants")).scalar() == 2
+        assert s.execute(text("select count(*) from users")).scalar() == 1
+
+
+def test_the_unscoped_table_policies_do_not_widen_what_the_roles_may_do(pg):
+    env, _ = pg
+    with Session(env.app_engine) as s:
+        with pytest.raises(DBAPIError):
+            s.execute(text("select count(*) from platform_admins"))
+    with Session(env.platform_engine) as s:
+        with pytest.raises(DBAPIError):
+            s.execute(text("select count(*) from products"))
