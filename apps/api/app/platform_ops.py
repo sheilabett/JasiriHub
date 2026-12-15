@@ -6,6 +6,7 @@ API problem response. Audit rows are written in the caller's transaction.
 """
 
 import re
+from datetime import timedelta
 
 from email_validator import EmailNotValidError, validate_email
 from sqlalchemy import select, update
@@ -73,7 +74,29 @@ def normalise_email(email: str) -> str:
         raise PlatformError(f"Invalid email address: {exc}", "invalid_email") from None
 
 
-def create_tenant(db: Session, name: str, slug: str, services: list[str], actor: str | None = None) -> Tenant:
+def normalise_phone(phone: str | None) -> str | None:
+    """International format only (country code included): '+254712345678'. Empty means not given."""
+    if phone is None or not phone.strip():
+        return None
+    digits = re.sub(r"[\s\-().]", "", phone.strip())
+    if digits.startswith("00"):
+        digits = "+" + digits[2:]
+    if not re.fullmatch(r"\+?[1-9]\d{7,14}", digits):
+        raise PlatformError(
+            "Enter the phone number with its country code, for example +254712345678.", "invalid_phone"
+        )
+    return digits if digits.startswith("+") else "+" + digits
+
+
+def create_tenant(
+    db: Session,
+    name: str,
+    slug: str,
+    services: list[str],
+    actor: str | None = None,
+    contact_phone: str | None = None,
+    contact_email: str | None = None,
+) -> Tenant:
     name = " ".join(name.split())
     if not name:
         raise PlatformError("Business name is required.", "invalid_name")
@@ -82,7 +105,12 @@ def create_tenant(db: Session, name: str, slug: str, services: list[str], actor:
     services = check_services(services)
     if db.scalar(select(Tenant.id).where(Tenant.slug == slug)):
         raise PlatformError(f"Slug '{slug}' is already taken.", "slug_taken", 409)
-    tenant = Tenant(name=name, slug=slug)
+    tenant = Tenant(
+        name=name,
+        slug=slug,
+        contact_phone=normalise_phone(contact_phone),
+        contact_email=normalise_email(contact_email) if contact_email and contact_email.strip() else None,
+    )
     db.add(tenant)
     db.flush()
     grant(db, tenant, services)
@@ -98,17 +126,41 @@ def create_tenant(db: Session, name: str, slug: str, services: list[str], actor:
     return tenant
 
 
+def issue_invite(user: User) -> str:
+    """Create a fresh single-use invitation link token (replacing any earlier one) and return it once."""
+    token, token_hash = security.new_invite_token()
+    user.invite_token_hash = token_hash
+    user.invite_expires_at = utcnow() + timedelta(hours=security.INVITE_TTL_HOURS)
+    return token
+
+
 def create_owner(
-    db: Session, tenant: Tenant, email: str, name: str, actor: str | None = None
-) -> tuple[User, str]:
+    db: Session,
+    tenant: Tenant,
+    email: str,
+    name: str,
+    actor: str | None = None,
+    phone: str | None = None,
+    invite: bool = True,
+) -> tuple[User, str | None, str | None]:
+    """Returns (user, temporary_password, invite_token). With `invite` the owner chooses their own password
+    through a one-time link and no password exists to send; the command line keeps temporary passwords."""
     email = normalise_email(email)
+    phone = normalise_phone(phone)
     name = " ".join(name.split())
     if not name:
         raise PlatformError("Owner name is required.", "invalid_name")
     if db.scalar(select(User.id).where(User.email == email)):
         raise PlatformError("A user with that email already exists.", "email_taken", 409)
-    temp = security.temporary_password()
-    user = User(email=email, name=name, password_hash=security.hash_password(temp), must_change_password=True)
+    temp = security.temporary_password()  # with an invite it is discarded: nobody ever sees it
+    user = User(
+        email=email,
+        name=name,
+        phone_e164=phone,
+        password_hash=security.hash_password(temp),
+        must_change_password=True,
+    )
+    token = issue_invite(user) if invite else None
     db.add(user)
     db.flush()
     db.add(Membership(tenant_id=tenant.id, user_id=user.id, role="owner"))
@@ -119,9 +171,9 @@ def create_owner(
         action="platform.create_owner",
         entity_type="user",
         entity_id=user.id,
-        after={"email": email},
+        after={"email": email, "invite": invite},
     )
-    return user, temp
+    return user, (None if invite else temp), token
 
 
 def revoke_sessions(db: Session, user_ids: list[str]) -> None:

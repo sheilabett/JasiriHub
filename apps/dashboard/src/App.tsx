@@ -7,6 +7,7 @@ import { Loading } from "./components/ui";
 import { config } from "./config";
 import { resolveRoute, routeAccess } from "./permissions";
 import { useHashPath } from "./router";
+import { AcceptInvitePage, inviteTokenFromPath } from "./pages/AcceptInvite";
 import { ActivityPage } from "./pages/Activity";
 import { CataloguePage } from "./pages/Catalogue";
 import { DeliveryZonesPage, LocationsPage } from "./pages/OrderSetup";
@@ -105,6 +106,9 @@ export default function App({ baseUrl = config.apiBaseUrl, store, fetchImpl }: A
   const tokenStore = useMemo(() => store ?? createLocalTokenStore(), [store]);
   const [path] = useHashPath();
   if (!baseUrl) return <NotConnected />;
+  // An owner opening their invitation link has no session yet: show the set-password page before anything else.
+  const inviteToken = inviteTokenFromPath(path);
+  if (inviteToken) return <AcceptInvitePage token={inviteToken} baseUrl={baseUrl} {...(fetchImpl ? { fetchImpl } : {})} />;
   // The platform console has its own client and in-memory session; it never touches the tenant token store.
   if (isPlatformPath(path)) return <PlatformApp baseUrl={baseUrl} {...(fetchImpl ? { fetchImpl } : {})} />;
   return (

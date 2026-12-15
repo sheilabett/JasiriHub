@@ -12,7 +12,13 @@ import type { Handler } from "./helpers";
 const TOTP_SECRET = ["JBSW", "Y3DP", "EHPK", "3PXP"].join("");
 const ADMIN_PW = ["admin", "login", "fixture", "1"].join("-");
 const NEW_ADMIN_PW = ["admin", "fresh", "fixture", "2"].join("-");
-const OWNER_TEMP = ["owner", "temp", "fixture", "3"].join("-");
+const INVITE_URL = "https://example.test/dashboard/#/invite/" + "a".repeat(43);
+const INVITE = {
+  url: INVITE_URL,
+  expires_at: "2026-12-17T09:00:00Z",
+  email_status: "not_configured",
+  message: `Hello Njeri, open this link to choose your password: ${INVITE_URL}`,
+};
 const RESET_TEMP = ["reset", "temp", "fixture", "4"].join("-");
 const TOKEN_FULL = ["tok", "full", "fixture"].join("-");
 const TOKEN_SETUP = ["tok", "setup", "fixture"].join("-");
@@ -61,8 +67,8 @@ const DETAIL: TenantDetail = {
   created_at: "2026-12-01T08:00:00Z",
   services: ["catalogue", "sales_payments"],
   users: [
-    { id: "u1", email: "njeri@shop.example.com", name: "Njeri", role: "owner", status: "active", mfa_enabled: true, must_change_password: false, last_login_at: null },
-    { id: "u2", email: "otieno@shop.example.com", name: "Otieno", role: "staff", status: "active", mfa_enabled: false, must_change_password: true, last_login_at: null },
+    { id: "u1", email: "njeri@shop.example.com", name: "Njeri", role: "owner", status: "active", mfa_enabled: true, must_change_password: false, last_login_at: null, phone: "+254712345678", invite_pending: false },
+    { id: "u2", email: "otieno@shop.example.com", name: "Otieno", role: "staff", status: "active", mfa_enabled: false, must_change_password: true, last_login_at: null, phone: null, invite_pending: true },
   ],
 };
 
@@ -189,13 +195,13 @@ describe("setup gate", () => {
 });
 
 describe("businesses", () => {
-  it("creates a business, shows the owner's password once, then clears it", async () => {
+  it("creates a business, shows the owner's invitation link once, then clears it", async () => {
     const created = vi.fn();
     const { user, calls } = setup({
       [`GET ${P}/tenants`]: () => json({ items: [] }),
       [`POST ${P}/tenants`]: (call) => {
         created(call.body);
-        return json({ tenant: { ...SHOP, id: "t9", name: "Mama Njeri Fashions" }, owner: { id: "u9", email: "njeri@shop.example.com", name: "Njeri", temporary_password: OWNER_TEMP } }, 201);
+        return json({ tenant: { ...SHOP, id: "t9", name: "Mama Njeri Fashions" }, owner: { id: "u9", email: "njeri@shop.example.com", name: "Njeri", phone: "+254712345678" }, invite: INVITE }, 201);
       },
     });
     await signIn(user);
@@ -213,31 +219,39 @@ describe("businesses", () => {
 
     await user.type(within(dialog).getByLabelText("Owner's full name"), "Njeri");
     await user.type(within(dialog).getByLabelText("Owner's email"), "njeri@shop.example.com");
+    await user.type(within(dialog).getByLabelText("Owner's mobile number"), "+254712345678");
+    await user.type(within(dialog).getByLabelText("Business phone (optional)"), "+254722111222");
     await user.click(within(dialog).getByRole("button", { name: "Create business" }));
 
-    expect(await screen.findByLabelText("Temporary password")).toHaveTextContent(OWNER_TEMP);
+    expect(await screen.findByLabelText("Invitation link")).toHaveTextContent(INVITE_URL);
     expect(created).toHaveBeenCalledWith({
       name: "Mama Njeri Fashions",
       slug: "mama-njeri-fashions",
       services: ["catalogue", "whatsapp_ai", "orders"],
       owner_email: "njeri@shop.example.com",
       owner_name: "Njeri",
+      owner_phone: "+254712345678",
+      contact_phone: "+254722111222",
     });
-    expect(screen.getByText(/shown only once/)).toBeInTheDocument();
+    expect(screen.getByText(/Email is not set up yet/)).toBeInTheDocument();
+    expect(screen.getByText(/shown only now/)).toBeInTheDocument();
+    // WhatsApp opens the administrator's own app with the owner's number and the message filled in
+    const wa = screen.getByRole("link", { name: "Send via WhatsApp" });
+    expect(wa).toHaveAttribute("href", expect.stringMatching(/^https:\/\/wa\.me\/254712345678\?text=/));
+    expect(decodeURIComponent(wa.getAttribute("href")!)).toContain(INVITE_URL);
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
 
-    await user.click(screen.getByRole("button", { name: /I have noted it, dismiss/ }));
-    expect(screen.queryByText(OWNER_TEMP)).not.toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent(OWNER_TEMP);
+    await user.click(screen.getByRole("button", { name: /I have shared it, dismiss/ }));
+    expect(document.body).not.toHaveTextContent(INVITE_URL);
     expect(calls.filter((c) => c.method === "POST" && c.path === `${P}/tenants`)).toHaveLength(1);
   });
 
-  it("drops the one-time password when the admin navigates away", async () => {
+  it("drops the one-time link when the admin navigates away", async () => {
     const { user } = setup({
       [`GET ${P}/tenants`]: () => json({ items: [] }),
       [`POST ${P}/tenants`]: () =>
-        json({ tenant: SHOP, owner: { id: "u9", email: "njeri@shop.example.com", name: "Njeri", temporary_password: OWNER_TEMP } }, 201),
+        json({ tenant: SHOP, owner: { id: "u9", email: "njeri@shop.example.com", name: "Njeri", phone: null }, invite: INVITE }, 201),
       [`GET ${P}/audit`]: () => json({ items: [] }),
     });
     await signIn(user);
@@ -247,13 +261,13 @@ describe("businesses", () => {
     await user.type(within(dialog).getByLabelText("Owner's full name"), "Njeri");
     await user.type(within(dialog).getByLabelText("Owner's email"), "njeri@shop.example.com");
     await user.click(within(dialog).getByRole("button", { name: "Create business" }));
-    await screen.findByLabelText("Temporary password");
+    await screen.findByLabelText("Invitation link");
 
     await user.click(screen.getByRole("link", { name: "Audit" }));
     await screen.findByRole("heading", { name: "Platform audit" });
     await user.click(screen.getByRole("link", { name: "Businesses" }));
     await screen.findByRole("heading", { name: "Businesses" });
-    expect(document.body).not.toHaveTextContent(OWNER_TEMP);
+    expect(document.body).not.toHaveTextContent(INVITE_URL);
   });
 
   it("rejects a malformed slug before calling the server", async () => {
@@ -387,11 +401,11 @@ describe("business detail", () => {
     expect(calls.find((c) => c.path.endsWith("/status"))?.body).toEqual({ status: "suspended" });
   });
 
-  it("adds another owner and shows their one-time password", async () => {
+  it("adds another owner and shows their one-time invitation link", async () => {
     const { user, calls } = setup(
       detailRoutes({
         [`POST ${P}/tenants/t1/owners`]: () =>
-          json({ user: { ...DETAIL.users[0]!, id: "u3", email: "baba@shop.example.com", name: "Baba" }, temporary_password: OWNER_TEMP }, 201),
+          json({ user: { ...DETAIL.users[0]!, id: "u3", email: "baba@shop.example.com", name: "Baba", phone: null }, invite: INVITE }, 201),
       }),
       "#/platform/businesses/t1",
     );
@@ -401,8 +415,22 @@ describe("business detail", () => {
     await user.type(within(dialog).getByLabelText("Full name"), "Baba");
     await user.type(within(dialog).getByLabelText("Email"), "baba@shop.example.com");
     await user.click(within(dialog).getByRole("button", { name: "Add owner" }));
-    expect(await screen.findByLabelText("Temporary password")).toHaveTextContent(OWNER_TEMP);
+    expect(await screen.findByLabelText("Invitation link")).toHaveTextContent(INVITE_URL);
     expect(calls.find((c) => c.path.endsWith("/owners"))?.body).toEqual({ email: "baba@shop.example.com", name: "Baba" });
+  });
+
+  it("issues a new link for someone who has not joined yet", async () => {
+    const { user, calls } = setup(
+      detailRoutes({ [`POST ${P}/tenants/t1/users/u2/invite`]: () => json({ invite: INVITE }) }),
+      "#/platform/businesses/t1",
+    );
+    await signIn(user);
+    expect(await screen.findByText("Invited, not yet joined")).toBeInTheDocument();
+    // Only the person who has not signed in gets the button
+    expect(screen.getAllByRole("button", { name: "New invite link" })).toHaveLength(2);
+    await user.click(screen.getAllByRole("button", { name: "New invite link" })[1]!);
+    expect(await screen.findByLabelText("Invitation link")).toHaveTextContent(INVITE_URL);
+    expect(calls.some((c) => c.path === `${P}/tenants/t1/users/u2/invite`)).toBe(true);
   });
 });
 

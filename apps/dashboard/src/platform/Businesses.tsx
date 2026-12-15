@@ -10,7 +10,8 @@ import {
   ErrorNotice,
   Loading,
   PageHeader,
-  TempPasswordPanel,
+  InvitePanel,
+  type InviteInfo,
   TextField,
 } from "../components/ui";
 import { formatDateTime } from "../format";
@@ -29,14 +30,13 @@ export function slugify(name: string): string {
     .replace(/-+$/g, "");
 }
 
-interface Temp {
-  email: string;
-  password: string;
+interface Created {
+  invite: InviteInfo;
   businessId: string;
   businessName: string;
 }
 
-function NewBusinessDialog({ onClose, onCreated }: { onClose(): void; onCreated(temp: Temp): void }) {
+function NewBusinessDialog({ onClose, onCreated }: { onClose(): void; onCreated(created: Created): void }) {
   const { api } = usePlatform();
   const catalogue = useLoad(() => api.services(), [api]);
   const action = useAction();
@@ -46,6 +46,9 @@ function NewBusinessDialog({ onClose, onCreated }: { onClose(): void; onCreated(
   const [selected, setSelected] = useState<string[]>(PILOT);
   const [ownerName, setOwnerName] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
+  const [ownerPhone, setOwnerPhone] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
   const [slugProblem, setSlugProblem] = useState<string | undefined>();
 
   const toggle = (key: string, on: boolean) =>
@@ -65,12 +68,22 @@ function NewBusinessDialog({ onClose, onCreated }: { onClose(): void; onCreated(
         services: selected,
         owner_email: ownerEmail.trim(),
         owner_name: ownerName.trim(),
+        ...(ownerPhone.trim() ? { owner_phone: ownerPhone.trim() } : {}),
+        ...(contactPhone.trim() ? { contact_phone: contactPhone.trim() } : {}),
+        ...(contactEmail.trim() ? { contact_email: contactEmail.trim() } : {}),
       }),
     );
     if (created) {
       onCreated({
-        email: created.owner.email,
-        password: created.owner.temporary_password,
+        invite: {
+          name: created.owner.name,
+          email: created.owner.email,
+          phone: created.owner.phone,
+          url: created.invite.url,
+          message: created.invite.message,
+          emailStatus: created.invite.email_status,
+          expiresAt: created.invite.expires_at,
+        },
         businessId: created.tenant.id,
         businessName: created.tenant.name,
       });
@@ -122,7 +135,17 @@ function NewBusinessDialog({ onClose, onCreated }: { onClose(): void; onCreated(
           error={fieldError(action.error, "owner_name")} />
         <TextField label="Owner's email" type="email" value={ownerEmail} required
           onChange={(e) => setOwnerEmail(e.target.value)} error={fieldError(action.error, "owner_email")} />
-        <p className="hint">The owner gets a one-time temporary password and must choose their own at first sign-in.</p>
+        <TextField label="Owner's mobile number" type="tel" value={ownerPhone} placeholder="+254712345678"
+          hint="With the country code. Used to share the sign-up link on WhatsApp and to reach them."
+          onChange={(e) => setOwnerPhone(e.target.value)} error={fieldError(action.error, "owner_phone")} />
+        <TextField label="Business phone (optional)" type="tel" value={contactPhone} placeholder="+254722111222"
+          onChange={(e) => setContactPhone(e.target.value)} error={fieldError(action.error, "contact_phone")} />
+        <TextField label="Business email (optional)" type="email" value={contactEmail}
+          onChange={(e) => setContactEmail(e.target.value)} error={fieldError(action.error, "contact_email")} />
+        <p className="hint">
+          The owner gets a one-time link to choose their own password. It is emailed when email is set up, and you
+          can always share it on WhatsApp.
+        </p>
         <div className="row">
           <Button type="submit" busy={action.pending}>
             Create business
@@ -142,7 +165,7 @@ export function BusinessesPage() {
   const [query, setQuery] = useState("");
   const load = useLoad(() => api.tenants(query), [api, query]);
   const [creating, setCreating] = useState(false);
-  const [temp, setTemp] = useState<Temp | null>(null);
+  const [temp, setTemp] = useState<Created | null>(null);
 
   return (
     <>
@@ -156,7 +179,7 @@ export function BusinessesPage() {
           <p>
             Business <a href={href(`platform/businesses/${temp.businessId}`)}>{temp.businessName}</a> was created.
           </p>
-          <TempPasswordPanel email={temp.email} password={temp.password} onDismiss={() => setTemp(null)} />
+          <InvitePanel invite={temp.invite} onDismiss={() => setTemp(null)} />
         </>
       ) : null}
       <form

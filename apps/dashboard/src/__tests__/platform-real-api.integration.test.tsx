@@ -90,7 +90,8 @@ describe.skipIf(!BASE)("platform console against a real API", () => {
       owner_email: `owner-${suffix}@example.com`,
       owner_name: "Smoke Owner",
     });
-    expect(created.owner.temporary_password.length).toBeGreaterThanOrEqual(16);
+    expect(created.invite.url).toContain("/#/invite/");
+    expect("temporary_password" in created.owner).toBe(false);
     expect(created.tenant.services).toEqual(["catalogue", "orders", "whatsapp_ai"]);
     expect((await rejection(api.createTenant({ ...{
       name: "Dup", slug, services: [], owner_email: `x-${suffix}@example.com`, owner_name: "X" } }))).code).toBe("slug_taken");
@@ -112,10 +113,17 @@ describe.skipIf(!BASE)("platform console against a real API", () => {
     expect((await api.setStatus(id, "active")).status).toBe("active");
 
     // the tenant API agrees with what the console did
+    const OWNER_PW = "Smoke" + suffix + "A";
+    const accepted = await fetch(`${BASE}/api/v1/auth/invite/accept`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: created.invite.url.split("/").pop(), new_password: OWNER_PW }),
+    });
+    expect(accepted.status).toBe(204);
     const tenantLogin = await fetch(`${BASE}/api/v1/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: `owner-${suffix}@example.com`, password: created.owner.temporary_password }),
+      body: JSON.stringify({ email: `owner-${suffix}@example.com`, password: OWNER_PW }),
     });
     expect(tenantLogin.status).toBe(200);
     const profile = await tenantLogin.json();
@@ -126,6 +134,6 @@ describe.skipIf(!BASE)("platform console against a real API", () => {
     const actions = audit.items.map((i) => i.action);
     expect(actions).toEqual(expect.arrayContaining(["platform.create_tenant", "platform.set_services"]));
     expect(new Set(audit.items.map((i) => i.actor))).toEqual(new Set([EMAIL.toLowerCase()]));
-    expect(JSON.stringify(audit)).not.toContain(created.owner.temporary_password);
+    expect(JSON.stringify(audit)).not.toContain(created.invite.url.split("/").pop()!);
   });
 });

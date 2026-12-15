@@ -335,6 +335,64 @@ def change_password(
     return result
 
 
+class InviteAcceptIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(min_length=1, max_length=200)
+
+
+_INVALID_INVITE = "This invitation link is not valid or has expired. Ask for a new one."
+
+
+@router.post("/invite/accept", status_code=204)
+def accept_invite(payload: InviteAcceptIn, request: Request, db: Session = Depends(get_db)) -> None:
+    """Choose a first password from a one-time invitation link. The link stops working afterwards."""
+    _require_configured()
+    if not login_limiter.allow(
+        _client_ip(request), settings.login_ip_limit, settings.login_ip_window_seconds
+    ):
+        raise ApiError(
+            429,
+            "Too many attempts. Please try again later.",
+            "rate_limited",
+            {"Retry-After": str(settings.login_ip_window_seconds)},
+        )
+    user = db.scalar(select(User).where(User.invite_token_hash == security.hash_invite_token(payload.token)))
+    if (
+        user is None
+        or user.status != "active"
+        or user.invite_expires_at is None
+        or _aware(user.invite_expires_at) <= _now()
+    ):
+        raise ApiError(400, _INVALID_INVITE, "invalid_invite")
+    membership = db.scalar(
+        select(Membership).where(Membership.user_id == user.id, Membership.status == "active")
+    )
+    tenant = db.get(Tenant, membership.tenant_id) if membership else None
+    if tenant is None or tenant.status != "active":
+        raise ApiError(400, _INVALID_INVITE, "invalid_invite")
+    problem = security.password_problem(payload.new_password, user.email)
+    if problem:
+        raise ApiError(422, problem, "weak_password")
+    user.password_hash = security.hash_password(payload.new_password)
+    user.must_change_password = False
+    user.invite_token_hash = None  # single use
+    user.invite_expires_at = None
+    user.failed_login_count = 0
+    user.locked_until = None
+    _revoke_user_sessions(db, user.id)
+    set_tenant_context(db, tenant.id)
+    audit.record(
+        db,
+        tenant_id=tenant.id,
+        actor_user_id=user.id,
+        action="auth.invite_accepted",
+        entity_type="user",
+        entity_id=user.id,
+    )
+    db.commit()
+
+
 # ---- MFA enrolment ---------------------------------------------------------------------------
 @router.post("/mfa/setup")
 def mfa_setup(ctx: AuthContext = Depends(current_context), db: Session = Depends(get_db)) -> dict:

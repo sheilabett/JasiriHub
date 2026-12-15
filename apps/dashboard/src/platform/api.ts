@@ -45,6 +45,18 @@ export interface TenantUserRow {
   mfa_enabled: boolean;
   must_change_password: boolean;
   last_login_at: string | null;
+  phone: string | null;
+  invite_pending: boolean;
+}
+
+export type EmailStatus = "sent" | "not_configured" | "rejected" | "failed";
+
+/** A one-time sign-up link. Shown once; the server keeps only its hash. */
+export interface Invite {
+  url: string;
+  expires_at: string | null;
+  email_status: EmailStatus;
+  message: string;
 }
 
 export interface TenantDetail {
@@ -67,6 +79,9 @@ export interface NewTenant {
   services: string[];
   owner_email: string;
   owner_name: string;
+  owner_phone?: string;
+  contact_phone?: string;
+  contact_email?: string;
 }
 
 export interface AuditItem {
@@ -160,7 +175,8 @@ export class PlatformClient {
   createTenant(input: NewTenant) {
     return this.send<{
       tenant: TenantSummary;
-      owner: { id: string; email: string; name: string; temporary_password: string };
+      owner: { id: string; email: string; name: string; phone: string | null };
+      invite: Invite;
     }>("POST", "/tenants", input);
   }
   tenant(id: string) {
@@ -172,11 +188,17 @@ export class PlatformClient {
   setStatus(id: string, status: "active" | "suspended") {
     return this.send<TenantDetail>("POST", `/tenants/${encodeURIComponent(id)}/status`, { status });
   }
-  addOwner(id: string, input: { email: string; name: string }) {
-    return this.send<{ user: TenantUserRow; temporary_password: string }>(
+  addOwner(id: string, input: { email: string; name: string; phone?: string }) {
+    return this.send<{ user: TenantUserRow; invite: Invite }>(
       "POST",
       `/tenants/${encodeURIComponent(id)}/owners`,
       input,
+    );
+  }
+  resendInvite(id: string, userId: string) {
+    return this.send<{ invite: Invite }>(
+      "POST",
+      `/tenants/${encodeURIComponent(id)}/users/${encodeURIComponent(userId)}/invite`,
     );
   }
   resetPassword(id: string, userId: string) {

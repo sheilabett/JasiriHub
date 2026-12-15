@@ -5,9 +5,9 @@ import { useAuthed } from "../auth/session";
 import { Button, ErrorNotice, TextField } from "../components/ui";
 
 export const PASSWORD_RULES = [
-  "At least 12 characters",
+  "At least 6 characters",
+  "At least one capital letter",
   "Not your email name or an easily guessed password",
-  "A mix of different characters",
 ];
 
 /** Shown instead of the app while the account still has a temporary password. */

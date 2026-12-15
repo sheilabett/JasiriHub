@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     notify_email_to: str = ""
     notify_email_from: str = "JasiriHub <onboarding@resend.dev>"
+    # Where owners open their invitation link (hash-routed single-page app).
+    dashboard_url: str = "https://sheilabett.github.io/JasiriHub/dashboard/"
     # Authentication. SECRET_KEY signs access tokens and derives the key that encrypts MFA secrets.
     # Auth endpoints return 503 until it is set (>= 32 characters). Rotating it logs everyone out and
     # invalidates enrolled MFA secrets.

@@ -237,6 +237,69 @@ export function TempPasswordPanel({ email, password, onDismiss }: { email: strin
   );
 }
 
+export interface InviteInfo {
+  name: string;
+  email: string;
+  phone: string | null;
+  url: string;
+  message: string;
+  emailStatus: "sent" | "not_configured" | "rejected" | "failed";
+  expiresAt: string | null;
+}
+
+const EMAIL_NOTE: Record<InviteInfo["emailStatus"], string> = {
+  sent: "An email with this link was sent to them.",
+  not_configured: "Email is not set up yet, so nothing was emailed. Share the link another way below.",
+  rejected: "The email service refused to send it (a sending domain is probably not verified yet). Share the link another way below.",
+  failed: "The email could not be sent just now. Share the link another way below.",
+};
+
+/** WhatsApp "click to chat": opens the administrator's own WhatsApp with the message filled in. */
+export function whatsappLink(phone: string, message: string): string {
+  return `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;
+}
+
+/** One-time display of an invitation link. Held in component state only, never stored. */
+export function InvitePanel({ invite, onDismiss }: { invite: InviteInfo; onDismiss(): void }) {
+  const copied = useRef<HTMLSpanElement>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(invite.url);
+      if (copied.current) copied.current.textContent = "Copied";
+    } catch {
+      if (copied.current) copied.current.textContent = "Copy failed: select the link and copy it manually";
+    }
+  };
+  const mailto = `mailto:${invite.email}?subject=${encodeURIComponent("Your JasiriHub account")}&body=${encodeURIComponent(invite.message)}`;
+  return (
+    <div className="temp-password" role="alert">
+      <strong>Invitation for {invite.name}</strong>
+      <p>
+        {EMAIL_NOTE[invite.emailStatus]} The link works once, lets them choose their own password, and expires
+        in 48 hours. It is shown only now.
+      </p>
+      <code aria-label="Invitation link">{invite.url}</code>
+      <div className="row">
+        <Button variant="secondary" onClick={() => void copy()}>
+          Copy link
+        </Button>
+        {invite.phone ? (
+          <a className="button secondary" href={whatsappLink(invite.phone, invite.message)} target="_blank" rel="noreferrer noopener">
+            Send via WhatsApp
+          </a>
+        ) : null}
+        <a className="button secondary" href={mailto}>
+          Send by email
+        </a>
+        <Button variant="link" onClick={onDismiss}>
+          I have shared it, dismiss
+        </Button>
+        <span ref={copied} className="hint" role="status" />
+      </div>
+    </div>
+  );
+}
+
 export function ConfirmDialog({
   title,
   message,

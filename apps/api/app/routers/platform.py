@@ -59,6 +59,9 @@ class TenantCreateIn(_In):
     services: list[str] = Field(default_factory=list, max_length=20)
     owner_email: str = Field(min_length=3, max_length=254)
     owner_name: str = Field(min_length=1, max_length=200)
+    owner_phone: str | None = Field(default=None, max_length=30)
+    contact_phone: str | None = Field(default=None, max_length=30)
+    contact_email: str | None = Field(default=None, max_length=254)
 
 
 class ServicesIn(_In):
@@ -72,6 +75,7 @@ class StatusIn(_In):
 class OwnerIn(_In):
     email: str = Field(min_length=3, max_length=254)
     name: str = Field(min_length=1, max_length=200)
+    phone: str | None = Field(default=None, max_length=30)
 
 
 # ---- helpers ---------------------------------------------------------------------------------
@@ -266,7 +270,7 @@ def change_password(
 ) -> dict:
     if not security.verify_password(payload.current_password, admin.password_hash):
         raise ApiError(400, "Your current password is incorrect.", "wrong_password")
-    problem = security.password_problem(payload.new_password, admin.email)
+    problem = security.password_problem(payload.new_password, admin.email, strict=True)
     if problem:
         raise ApiError(422, problem, "weak_password")
     if payload.new_password == payload.current_password:
@@ -335,6 +339,8 @@ def _user_row(user: User, membership: Membership) -> dict:
         "email": user.email,
         "name": user.name,
         "role": membership.role,
+        "phone": user.phone_e164,
+        "invite_pending": user.invite_token_hash is not None,
         "status": user.status,
         "mfa_enabled": user.mfa_enabled,
         "must_change_password": user.must_change_password,
@@ -422,6 +428,27 @@ def _alert(
     background.add_task(notifications.send_platform_alert, f"JasiriHub platform action: {what}", text)
 
 
+def _deliver_invite(user: User, tenant: Tenant, token: str | None) -> dict:
+    """Email the one-time link when email is set up, and always return it so it can be shared another way.
+
+    The link is shown once to the platform administrator and is not stored (only its hash is).
+    """
+    if token is None:
+        return {}
+    link = f"{settings.dashboard_url.rstrip('/')}/#/invite/{token}"
+    hours = security.INVITE_TTL_HOURS
+    status = notifications.send_owner_invite(user.email, user.name, tenant.name, link, hours)
+    return {
+        "url": link,
+        "expires_at": user.invite_expires_at.isoformat() if user.invite_expires_at else None,
+        "email_status": status,
+        "message": (
+            f"Hello {user.name}, your JasiriHub account for {tenant.name} is ready. "
+            f"Open this link to choose your password (works once, expires in {hours} hours): {link}"
+        ),
+    }
+
+
 @router.get("/services")
 def list_services(_: PlatformAdmin = Depends(admin_full)) -> list[dict]:
     return [
@@ -452,13 +479,24 @@ def create_tenant(
 ) -> dict:
     with _problems():
         platform_ops.normalise_email(payload.owner_email)  # fail before anything is written
-        tenant = platform_ops.create_tenant(db, payload.name, payload.slug, payload.services, admin.id)
-        user, temp = platform_ops.create_owner(db, tenant, payload.owner_email, payload.owner_name, admin.id)
+        tenant = platform_ops.create_tenant(
+            db,
+            payload.name,
+            payload.slug,
+            payload.services,
+            admin.id,
+            contact_phone=payload.contact_phone,
+            contact_email=payload.contact_email,
+        )
+        user, _, token = platform_ops.create_owner(
+            db, tenant, payload.owner_email, payload.owner_name, admin.id, phone=payload.owner_phone
+        )
     db.commit()
     _alert(background, admin, "created a business", tenant, f"owner {user.email}")
     return {
         "tenant": _summaries(db, [tenant])[0],
-        "owner": {"id": user.id, "email": user.email, "name": user.name, "temporary_password": temp},
+        "owner": {"id": user.id, "email": user.email, "name": user.name, "phone": user.phone_e164},
+        "invite": _deliver_invite(user, tenant, token),
     }
 
 
@@ -509,10 +547,42 @@ def add_owner(
 ) -> dict:
     tenant = _tenant(db, tenant_id)
     with _problems():
-        user, temp = platform_ops.create_owner(db, tenant, payload.email, payload.name, admin.id)
+        user, _, token = platform_ops.create_owner(
+            db, tenant, payload.email, payload.name, admin.id, phone=payload.phone
+        )
     db.commit()
     _alert(background, admin, "added an owner", tenant, user.email)
-    return {"user": _user_row(user, Membership(role="owner")), "temporary_password": temp}
+    return {"user": _user_row(user, Membership(role="owner")), "invite": _deliver_invite(user, tenant, token)}
+
+
+@router.post("/tenants/{tenant_id}/users/{user_id}/invite")
+def resend_invite(
+    tenant_id: str,
+    user_id: str,
+    background: BackgroundTasks,
+    admin: PlatformAdmin = Depends(admin_full),
+    db: Session = Depends(get_platform_db),
+) -> dict:
+    """Issue a fresh link for someone who has not signed in yet. The earlier link stops working."""
+    tenant = _tenant(db, tenant_id)
+    user, _ = _member(db, tenant, user_id)
+    if user.last_login_at is not None:
+        raise ApiError(
+            409, "This person has already signed in. Use Reset password instead.", "already_active"
+        )
+    token = platform_ops.issue_invite(user)
+    audit.record(
+        db,
+        tenant_id=tenant.id,
+        actor_user_id=admin.id,
+        action="platform.resend_invite",
+        entity_type="user",
+        entity_id=user.id,
+        after={"email": user.email},
+    )
+    db.commit()
+    _alert(background, admin, "re-sent an invitation", tenant, user.email)
+    return {"invite": _deliver_invite(user, tenant, token)}
 
 
 @router.post("/tenants/{tenant_id}/users/{user_id}/reset-password")
