@@ -225,3 +225,52 @@ export interface MfaSetup {
   secret: string;
   otpauth_uri: string;
 }
+
+// ---- WhatsApp (Phase 3) ----------------------------------------------------------------------
+export type ConversationStatus = "bot" | "handover" | "closed";
+
+export interface ConversationCustomer {
+  id: string;
+  name: string | null;
+  phone: string;
+  language: Language | null;
+  opted_out: boolean;
+}
+
+export interface Conversation {
+  id: string;
+  status: ConversationStatus;
+  assigned_user_id: string | null;
+  last_message_at: string | null;
+  last_customer_message_at: string | null;
+  customer: ConversationCustomer;
+  preview: string | null;
+}
+
+export interface ConversationMessage {
+  id: string;
+  direction: "in" | "out";
+  sender: "customer" | "bot" | "staff";
+  type: string;
+  body: string | null;
+  status: "received" | "queued" | "sent" | "delivered" | "read" | "failed" | "blocked";
+  error_code: string | null;
+  created_at: string;
+}
+
+export interface WhatsAppAccount {
+  connected: boolean;
+  status?: "active" | "disconnected";
+  phone_number_id?: string;
+  waba_id?: string | null;
+  display_number?: string | null;
+  token_hint?: string | null;
+  send_mode?: string;
+}
+
+export interface WhatsAppAccountInput {
+  phone_number_id: string;
+  waba_id: string | null;
+  display_number: string | null;
+  access_token: string;
+}

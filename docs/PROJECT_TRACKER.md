@@ -111,6 +111,7 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | P3-11 | Worker leasing, ordering, parked-event handling | Done (branch phase-3) | Tests; operator replay/inspection UI still open |
 | P3-12 | Token encryption, rotation, expiry alerts, number quality monitoring | In progress | Encryption done; rotation reminders and quality/limit monitoring not built |
 | P3-13 | Live end-to-end test with a real Meta test number | Not started | Needs Meta credentials; follow docs/WHATSAPP_SETUP.md; then set WHATSAPP_SEND_MODE=live |
+| P3-14 | Dashboard screens: Conversations (thread, take over, reply) and WhatsApp number connection | Done (branch phase-3) | 8 component tests; hides entirely for tenants without the whatsapp_ai service; not yet seen in a real browser |
 | P3-09 | Message template lifecycle and service-window enforcement (spec 20) | Not started | Out-of-window send blocked without approved template |
 | P3-10 | Delivery status webhooks, opt-out handling, unsupported message types (spec 20, 22) | Not started | Statuses persisted; STOP respected; media gets polite handover reply |
 | P3-11 | Worker leasing, per-conversation ordering, parked-event inspection and replay (spec 27.2) | Not started | Failure and duplicate tests pass |
@@ -131,7 +132,7 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | P4-08 | Optional AI intent extraction | Not started | Structured output only; invalid/low-confidence output cannot mutate business state |
 | P4-09 | End-to-end retail pilot tests | Not started | Enquiry → stock check → customer confirmation → order → owner alert |
 | P4-10 | Payment method/status recording and staff confirmation (spec 18) | Not started | Order payment fields and statuses; customer-reported reference; staff confirmation; reference-reuse flag; no 'paid' wording before confirmed (PAY-01, 02, 06, 07) |
-| P4-11 | Staff reply from dashboard and handover release (spec 26.1) | Not started | Staff can reply in window and hand back to assistant |
+| P4-11 | Staff reply from dashboard and handover release (spec 26.1) | Done (branch phase-3, built early) | Staff can take over, reply (24h window enforced, opt-out respected) and hand back to the assistant, in the API and the dashboard Conversations screen; tests pass |
 | P4-12 | AI safeguards: prompt-injection tests, cost caps, evaluation set (≥100 examples), provider data terms (spec 23, 21.10) | Not started | Accuracy threshold met or AI stays disabled |
 | P4-13 | Abuse and fraud controls (spec 27.4) | Not started | Rate limits and approval rules tested |
 

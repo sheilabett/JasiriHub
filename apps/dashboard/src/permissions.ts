@@ -7,6 +7,10 @@ export interface Capabilities {
   /** Create/edit products, variants and stock. */
   writeCatalogue: boolean;
   writeFaqs: boolean;
+  /** Take over, release and reply in WhatsApp conversations. */
+  handleConversations: boolean;
+  /** Connect or disconnect the business's WhatsApp number. */
+  connectWhatsApp: boolean;
   /** Payment methods, delivery zones and pickup locations (payout details: owner only). */
   writeOrderSetup: boolean;
   writeProfile: boolean;
@@ -20,6 +24,8 @@ export function capabilities(role: Role): Capabilities {
   return {
     writeCatalogue: writer,
     writeFaqs: writer,
+    handleConversations: writer,
+    connectWhatsApp: owner,
     writeOrderSetup: owner,
     writeProfile: owner,
     manageTeam: owner,
@@ -44,7 +50,10 @@ export const ROUTES: RouteDef[] = [
   { id: "overview", label: "Overview", path: "overview", nav: true, group: "Workspace" },
   { id: "catalogue", label: "Catalogue", path: "catalogue", service: "catalogue", nav: true, group: "Services" },
   { id: "product", label: "Product", path: "catalogue/:id", service: "catalogue", group: "Services" },
+  { id: "conversations", label: "Conversations", path: "conversations", service: "whatsapp_ai", nav: true, group: "Services" },
+  { id: "conversation", label: "Conversation", path: "conversations/:id", service: "whatsapp_ai", group: "Services" },
   { id: "faqs", label: "Assistant FAQs", path: "faqs", service: "whatsapp_ai", nav: true, group: "Services" },
+  { id: "whatsapp", label: "WhatsApp number", path: "whatsapp", service: "whatsapp_ai", nav: true, group: "Services" },
   { id: "payment-methods", label: "Payment methods", path: "payment-methods", service: "orders", nav: true, group: "Services" },
   { id: "delivery-zones", label: "Delivery zones", path: "delivery-zones", service: "orders", nav: true, group: "Services" },
   { id: "locations", label: "Pickup locations", path: "locations", service: "orders", nav: true, group: "Services" },

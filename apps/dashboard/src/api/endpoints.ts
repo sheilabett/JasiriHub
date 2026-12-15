@@ -1,6 +1,9 @@
 import type { ApiClient } from "./client";
 import type {
   AuditEntry,
+  Conversation,
+  ConversationMessage,
+  ConversationStatus,
   AuthSuccess,
   BusinessProfile,
   BusinessProfilePatch,
@@ -29,6 +32,8 @@ import type {
   Variant,
   VariantInput,
   VariantPatch,
+  WhatsAppAccount,
+  WhatsAppAccountInput,
 } from "./types";
 
 const v1 = "/api/v1";
@@ -82,6 +87,19 @@ export function createApi(client: ApiClient) {
         patch<StoreLocation>(`/business/locations/${id}`, body),
       auditLogs: (query: { limit?: number; cursor?: string | null; action?: string }) =>
         get<Page<AuditEntry>>("/business/audit-logs", query),
+    },
+    whatsapp: {
+      account: () => get<WhatsAppAccount>("/business/whatsapp-account"),
+      connect: (body: WhatsAppAccountInput) => client.request<WhatsAppAccount>("PUT", v1 + "/business/whatsapp-account", { body }),
+      disconnect: () => del("/business/whatsapp-account"),
+      conversations: (query: { status?: ConversationStatus; limit?: number; cursor?: string | null }) =>
+        get<Page<Conversation>>("/conversations", query),
+      conversation: (id: string) => get<Conversation>(`/conversations/${id}`),
+      messages: (id: string, query: { limit?: number; cursor?: string | null }) =>
+        get<Page<ConversationMessage>>(`/conversations/${id}/messages`, query),
+      takeOver: (id: string) => post<Conversation>(`/conversations/${id}/handover`),
+      release: (id: string) => post<Conversation>(`/conversations/${id}/handover/release`),
+      reply: (id: string, body: string) => post<{ id: string; status: string }>(`/conversations/${id}/messages`, { body }),
     },
     catalogue: {
       products: (query: { q?: string; category?: string; active?: boolean; limit?: number; cursor?: string | null }) =>
