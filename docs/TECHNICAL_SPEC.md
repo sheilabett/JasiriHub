@@ -592,3 +592,15 @@ Dashboard live updates use polling at 10-second intervals in v1; server-sent eve
 
 ## 29. Glossary
 **Tenant** a business using JasiriHub. **WABA** WhatsApp Business Account. **Service window** the 24 hours after a customer's last message during which free-form replies are allowed. **Template** a pre-approved Meta message used outside the service window. **Inbox/outbox** durable tables for inbound events and outbound jobs. **RLS** PostgreSQL row-level security. **NFR** non-functional requirement.
+
+
+## 30. Service entitlements and role-based provisioning (Decided 15 December 2026)
+
+Added after the Phase 2 owner brief: user creation is role based, and each tenant sees only the services it has been granted.
+
+- **Service catalogue:** `catalogue`, `whatsapp_ai`, `orders` (available) and `sales_payments`, `workflow_automation`, `test_automation` (planned), defined in `app/service_catalog.py`. `core` (sign-in, profile, team, security, activity) is always on.
+- **Entitlements** live in `tenant_services` (tenant, service key, granted-at). They are read-only to the API database role; only the platform administrator (CLI) grants or revokes them. Every request re-reads them, so a revoked service stops working immediately.
+- **Enforcement:** the API returns `403 service_not_enabled` for ungranted services; `/auth/me` lists only granted services; the dashboard renders only those and never advertises the others.
+- **Provisioning hierarchy:** platform administrator creates tenants and owners; an owner creates `staff` and `read_only` users in their own business; staff and read-only users create nobody. Creating an `owner` over the API is not possible. See `docs/PERMISSIONS.md`.
+- **Authentication model chosen for the no-custom-domain deployment:** short-lived in-memory access token plus a rotating refresh token in browser local storage (cross-site cookies are unavailable between GitHub Pages and the API host). Revisit and move to same-site HttpOnly cookies when a custom domain exists (tracked as a Phase 5 hardening item).
+- **Staff credentials without a sending domain:** the owner receives a one-time temporary password for each new or reset user; email invitations and resets wait for a verified domain.

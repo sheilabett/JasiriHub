@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from functools import lru_cache
 
 from fastapi import HTTPException
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -24,6 +24,15 @@ def get_engine() -> Engine:
     return create_engine(settings.database_url, **kwargs)
 
 
+@lru_cache
+def get_admin_engine() -> Engine:
+    """Owner-privileged engine for platform-administrator tooling only (never used by request handlers)."""
+    url = settings.migration_database_url or settings.database_url
+    if not url:
+        raise RuntimeError("MIGRATION_DATABASE_URL (or DATABASE_URL) is not configured")
+    return create_engine(url, pool_pre_ping=True)
+
+
 def get_db() -> Iterator[Session]:
     """FastAPI dependency yielding a session; 503 when no database is configured."""
     if not settings.database_url:
@@ -33,3 +42,18 @@ def get_db() -> Iterator[Session]:
         yield session
     finally:
         session.close()
+
+
+@event.listens_for(Session, "after_begin")
+def _apply_tenant_context(session: Session, transaction, connection) -> None:
+    """Re-apply the tenant for row-level security at the start of every transaction (PostgreSQL)."""
+    tenant_id = session.info.get("tenant_id")
+    if tenant_id and connection.dialect.name == "postgresql":
+        connection.execute(text("select set_config('app.tenant_id', :t, true)"), {"t": tenant_id})
+
+
+def set_tenant_context(session: Session, tenant_id: str) -> None:
+    """Scope this session, including the transaction already open, to one tenant."""
+    session.info["tenant_id"] = tenant_id
+    if session.get_bind().dialect.name == "postgresql":
+        session.execute(text("select set_config('app.tenant_id', :t, true)"), {"t": tenant_id})

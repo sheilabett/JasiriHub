@@ -1,6 +1,6 @@
 # JasiriHub Project Tracker
 
-**Tracker version:** 1.4  
+**Tracker version:** 1.5  
 **Updated:** 15 December 2026  
 **Pilot:** One Kenyan clothing retailer  
 **Delivery approach:** Managed pilot first; productise repeatable workflows into SaaS.
@@ -71,25 +71,27 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 
 | ID | Work item | Status | Acceptance criteria |
 |---|---|---|---|
-| P2-01 | Confirm pilot workflow and shop policies | Ready | Document products, sizes, colours, stock process, pickup/delivery, payment, cancellation and returns |
+| P2-01 | Confirm pilot workflow and shop policies | In progress | Bilingual questionnaire drafted (docs/PILOT_QUESTIONNAIRE.md); done when the shop owner's answers are recorded and loaded into the catalogue, payment methods, delivery zones and FAQs |
 | P2-02 | Decide catalogue/inventory source of truth | Done | Decided 15 Dec 2026: JasiriHub owns stock and price; products optionally link to a Meta catalogue item (spec 19) |
-| P2-03 | SQLAlchemy models and Alembic migrations | Not started | Reproducible migrations and upgrade tests |
-| P2-04 | Tenant, user and membership model | Not started | Tenant-scoped records and membership roles |
-| P2-05 | Authentication and session lifecycle | Not started | Secure login, refresh, logout and password hashing |
-| P2-06 | Server-side role/tenant authorization | Not started | Cross-tenant and role-escalation tests pass |
-| P2-07 | Product and variant inventory model | Not started | Size/colour/SKU and per-variant stock; price/stock validated server-side |
-| P2-08 | Audit trail and business profile | Not started | Sensitive changes attributed to actor and tenant |
-| P2-09 | Minimal operator dashboard | Not started | Owner can manage permitted business records |
+| P2-03 | SQLAlchemy models and Alembic migrations | Done (branch phase-2) | Models + Alembic migrations 0003/0004; up/down tested on real PostgreSQL and in CI |
+| P2-04 | Tenant, user and membership model | Done (branch phase-2) | Tenants, users, memberships, per-tenant service entitlements |
+| P2-05 | Authentication and session lifecycle | Done (branch phase-2) | Argon2id, JWT + rotating refresh with reuse detection, lockout, throttling, forced password change, TOTP MFA (tests) |
+| P2-06 | Server-side role/tenant authorization | Done (branch phase-2) | Role matrix + cross-tenant tests pass on SQLite and PostgreSQL; DB-level RLS tests pass |
+| P2-07 | Product and variant inventory model | Done (branch phase-2) | Products/variants, ledgered stock, server-validated price/stock; concurrent oversell test passes on PostgreSQL |
+| P2-08 | Audit trail and business profile | Done (branch phase-2) | Append-only audit log; business profile endpoint; price/stock/role/payout changes audited |
+| P2-09 | Minimal operator dashboard | Done (branch phase-2), needs owner browser check | apps/dashboard: sign-in/MFA/forced password change, services- and role-aware navigation, catalogue+stock, payment methods, FAQs, zones, locations, profile, team, activity, security. 34 unit/component tests + 10 real-API integration checks pass; built and combined into the Pages artifact. NOT yet seen in a real browser (no browser tool available): owner to check layout at phone/desktop widths |
+| P2-20 | Role-based user provisioning (platform admin → owner → staff/read-only) | Done (branch phase-2) | docs/PERMISSIONS.md; tests |
+| P2-21 | Per-tenant service entitlements (tenant sees only granted services) | Done (branch phase-2) | tests; CLI set-services; spec 30 |
 | P2-10 | Confirm Proposed decisions: payments (spec 18), inventory ownership (19), Meta route (20), languages (22) | Done | Decided 15 Dec 2026: tenant-configurable payment methods with staff confirmation, STK push later (18); JasiriHub-owned stock (19); manual Meta onboarding for pilot, Embedded Signup before a second tenant (20); English and Swahili (22) |
 | P2-11 | Stock ledger, reservation, order sequences, delivery zones (spec 19) | Not started | Concurrency tests prove no oversell; reservation expiry job idempotent |
-| P2-12 | MFA, email verification, invitations, password reset, session reuse detection (spec 25) | Not started | Security tests pass; owners must use MFA |
-| P2-13 | Row-level security and tenant-context tests against RLS-enabled DB (spec 25) | Not started | Cross-tenant tests pass with RLS on |
-| P2-14 | API conventions: errors, pagination, idempotency, rate limits, OpenAPI in CI (spec 26) | Not started | Contract tests pass |
-| P2-15 | FAQ, business settings and bilingual content model (spec 22, 27.1) | Not started | English and Swahili content served by language |
+| P2-12 | MFA, email verification, invitations, password reset, session reuse detection (spec 25) | Done (branch phase-2) | MFA, forced temp-password change, owner-issued temp passwords, session reuse detection; email verification/invites deferred until a sending domain exists |
+| P2-13 | Row-level security and tenant-context tests against RLS-enabled DB (spec 25) | Done (branch phase-2) | RLS on all tenant-data tables; app role non-owner, no BYPASSRLS; tests in test_database_security.py |
+| P2-14 | API conventions: errors, pagination, idempotency, rate limits, OpenAPI in CI (spec 26) | Done (branch phase-2) | Problem-details errors with request IDs, cursor pagination, rate limits; OpenAPI served at /docs. Idempotency keys deferred to Phase 4 (orders) |
+| P2-15 | FAQ, business settings and bilingual content model (spec 22, 27.1) | Done (branch phase-2) | FAQs in English/Swahili; business profile with default language |
 | P2-16 | Staging environment, deployment pipeline, rollback rehearsal, ADR for host/region (spec 24) | Not started | Staging deploys from main; rollback rehearsed |
 | P2-17 | Draft ToS, privacy policy, DPA; confirm controller/processor and ODPC position with counsel (spec 21) | Ready | Documents reviewed by counsel before pilot data is processed |
 | P2-18 | Confirm NFR targets with pilot shop and budget (spec 17) | Ready | NFR table marked Decided |
-| P2-19 | Tenant payment methods: model, owner-only audited CRUD, bilingual instructions, payout-change alerts (spec 18.1, PAY-04/05) | Not started | Owner can configure methods; payout edits audited and alerted; assistant can quote only saved details |
+| P2-19 | Tenant payment methods: model, owner-only audited CRUD, bilingual instructions, payout-change alerts (spec 18.1, PAY-04/05) | Done (branch phase-2) | Tenant payment methods: per-type validation, bilingual instructions, owner-only, audited, payout-change alert to platform admin |
 
 ## Phase 3 — WhatsApp channel
 **Phase status: Not started.**

@@ -4,9 +4,10 @@ from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
+from app import errors
 from app.config import settings
 from app.db import get_engine
-from app.routers import enquiries
+from app.routers import auth, business, catalogue, enquiries
 
 logging.basicConfig(level=settings.log_level.upper())
 
@@ -22,9 +23,14 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID"],
+    expose_headers=["X-Request-ID", "Retry-After"],
 )
 
+errors.install(app)
 app.include_router(enquiries.router)
+app.include_router(auth.router)
+app.include_router(business.router)
+app.include_router(catalogue.router)
 
 
 @app.get("/health", tags=["operations"])

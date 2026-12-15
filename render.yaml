@@ -24,6 +24,10 @@ services:
       # New-enquiry email to the owner (Resend). Without RESEND_API_KEY no email is sent.
       - key: NOTIFY_EMAIL_TO
         value: sheilahbett@gmail.com
+      # Signs sign-in tokens and encrypts MFA secrets. Render generates a random value once; do not
+      # change it casually (everyone is signed out and enrolled MFA must be redone).
+      - key: SECRET_KEY
+        generateValue: true
       # Secrets: set in the Render dashboard, never in this file.
       - key: RESEND_API_KEY
         sync: false

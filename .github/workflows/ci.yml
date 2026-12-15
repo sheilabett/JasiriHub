@@ -3,8 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
+  pull_request:  # any base branch, so stacked pull requests are checked too
 
 permissions:
   contents: read
@@ -16,12 +15,12 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: jasirihub
+          POSTGRES_DB: jasirihub_test
           POSTGRES_USER: jasirihub
           POSTGRES_PASSWORD: jasirihub_ci
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U jasirihub -d jasirihub"
+          --health-cmd "pg_isready -U jasirihub -d jasirihub_test"
           --health-interval 5s --health-timeout 3s --health-retries 10
     defaults:
       run:
@@ -37,11 +36,13 @@ jobs:
         run: pip install -r requirements-dev.txt
       - name: Lint
         run: ruff check . && ruff format --check .
-      - name: Run API tests
+      - name: Run API tests (SQLite and PostgreSQL with row-level security)
+        env:
+          TEST_PG_ADMIN_URL: postgresql+psycopg://jasirihub:jasirihub_ci@localhost:5432/jasirihub_test
         run: python -m pytest -q
       - name: Migrations apply to PostgreSQL (upgrade, downgrade, upgrade)
         env:
-          DATABASE_URL: postgresql+psycopg://jasirihub:jasirihub_ci@localhost:5432/jasirihub
+          DATABASE_URL: postgresql+psycopg://jasirihub:jasirihub_ci@localhost:5432/jasirihub_test
         run: |
           alembic upgrade head
           alembic downgrade base
@@ -63,6 +64,29 @@ jobs:
         run: npm ci
       - name: Build website
         run: npm run build
+      - name: Dependency audit (production, high severity)
+        run: npm audit --omit=dev --audit-level=high
+
+  dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/dashboard
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/dashboard/package-lock.json
+      - name: Install dashboard dependencies
+        run: npm ci
+      - name: Type-check and build
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: https://api.example.invalid
+      - name: Unit and component tests
+        run: npm test
       - name: Dependency audit (production, high severity)
         run: npm audit --omit=dev --audit-level=high
 
