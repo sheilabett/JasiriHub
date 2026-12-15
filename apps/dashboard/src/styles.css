@@ -197,3 +197,19 @@ td.actions .btn { min-height: 38px; padding: .3rem .7rem; font-size: .85rem; }
 .details div{display:flex;gap:1rem;flex-wrap:wrap}
 .details dt{min-width:9rem;font-weight:600}
 .details dd{margin:0}
+
+/* ---- platform-admin console: visibly different from the tenant dashboard ---- */
+.topbar-platform { background: #2b1d4a; border-bottom: 4px solid #d6a339; }
+.topbar-platform .btn-secondary { border-color: rgba(255,255,255,.6); }
+.topbar-nav { display: flex; gap: .4rem; flex-wrap: wrap; }
+.topbar-nav a { color: #fff; text-decoration: none; padding: .45rem .8rem; border-radius: 8px; min-height: 40px; display: inline-flex; align-items: center; }
+.topbar-nav a:hover { background: rgba(255,255,255,.14); }
+.topbar-nav a[aria-current="page"] { background: rgba(255,255,255,.22); font-weight: 700; }
+.auth-card-platform { border-top: 6px solid #2b1d4a; }
+.content-wide { max-width: 1200px; }
+.fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem 1rem; margin: 0 0 1rem; display: grid; gap: .5rem; }
+.fieldset legend { font-weight: 700; padding: 0 .3rem; }
+.facts { display: grid; gap: .6rem; margin: 0; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.facts dt { font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.facts dd { margin: 0; font-weight: 600; }
+.panel + .panel, .panel + section { margin-top: 1rem; }
