@@ -58,3 +58,25 @@ def notify_new_enquiry(data: dict[str, str]) -> None:
         logger.warning("enquiry email rejected id=%s status=%s", data["id"], response.status_code)
     else:
         logger.info("enquiry email sent id=%s", data["id"])
+
+
+def send_platform_alert(subject: str, text: str) -> None:
+    """Email the platform administrator (NOTIFY_EMAIL_TO). Never raises; no-op when not configured."""
+    if not notifications_enabled():
+        return
+    try:
+        response = httpx.post(
+            RESEND_URL,
+            headers={"Authorization": f"Bearer {settings.resend_api_key}"},
+            json={
+                "from": settings.notify_email_from,
+                "to": [settings.notify_email_to],
+                "subject": _one_line(subject, 150),
+                "text": text,
+            },
+            timeout=10,
+        )
+        if response.status_code >= 300:
+            logger.warning("platform alert rejected status=%s", response.status_code)
+    except httpx.HTTPError as exc:
+        logger.warning("platform alert not sent error=%s", type(exc).__name__)

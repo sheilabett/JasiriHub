@@ -18,6 +18,16 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     notify_email_to: str = ""
     notify_email_from: str = "JasiriHub <onboarding@resend.dev>"
+    # Authentication. SECRET_KEY signs access tokens and derives the key that encrypts MFA secrets.
+    # Auth endpoints return 503 until it is set (>= 32 characters). Rotating it logs everyone out and
+    # invalidates enrolled MFA secrets.
+    secret_key: str = ""
+    access_token_minutes: int = 15
+    refresh_token_days: int = 14
+    login_max_failures: int = 5
+    login_lockout_minutes: int = 15
+    login_ip_limit: int = 30
+    login_ip_window_seconds: int = 900
     # Enquiry form abuse limits (per client IP, per process).
     enquiry_rate_limit: int = 5
     enquiry_rate_window_seconds: int = 3600
