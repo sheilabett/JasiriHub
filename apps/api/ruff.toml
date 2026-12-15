@@ -10,3 +10,4 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "app.deps.access"]
 [lint.per-file-ignores]
 "migrations/**" = ["E501", "I001", "UP"]
 "tests/**" = ["E501"]
+"app/whatsapp/bot.py" = ["E501"]  # user-facing copy and word lists

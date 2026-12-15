@@ -132,3 +132,54 @@ def test_app_role_cannot_bypass_rls(pg):
             text("select rolsuper, rolbypassrls, rolcreaterole from pg_roles where rolname = current_user")
         ).one()
         assert tuple(row) == (False, False, False)
+
+
+def test_whatsapp_tenant_tables_are_isolated_by_rls(pg):
+    env, ids = pg
+    from app.models import Conversation, ConversationState, Customer, Message
+
+    with env.admin() as db:
+        for slug, tid in ids.items():
+            c = Customer(tenant_id=tid, phone_e164=f"+2547000000{slug[-1] == 'a' and 1 or 2}")
+            db.add(c)
+            db.flush()
+            conv = Conversation(tenant_id=tid, customer_id=c.id)
+            db.add(conv)
+            db.flush()
+            db.add(
+                Message(tenant_id=tid, conversation_id=conv.id, direction="in", sender="customer", body=slug)
+            )
+            db.add(ConversationState(tenant_id=tid, conversation_id=conv.id, context={}))
+        db.commit()
+    for table in ("customers", "conversations", "messages", "conversation_state"):
+        with _app_session(env) as s:
+            assert s.execute(text(f"select count(*) from {table}")).scalar() == 0, table
+        with _app_session(env, ids["shop-a"]) as s:
+            assert s.execute(text(f"select count(*) from {table}")).scalar() == 1, table
+    with _app_session(env, ids["shop-a"]) as s:
+        assert s.execute(text("select body from messages")).scalars().all() == ["shop-a"]
+        assert (
+            s.execute(
+                text("update messages set body='x' where tenant_id = :t"), {"t": ids["shop-b"]}
+            ).rowcount
+            == 0
+        )
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "delete from webhook_events",
+        "delete from outbox_events",
+        "delete from messages",
+        "delete from customers",
+        "delete from conversations",
+        "delete from whatsapp_accounts",
+    ],
+)
+def test_whatsapp_tables_are_never_deletable_by_the_app_role(pg, statement):
+    env, ids = pg
+    with _app_session(env, ids["shop-a"]) as s:
+        with pytest.raises(DBAPIError) as err:
+            s.execute(text(statement))
+        assert "permission denied" in str(err.value)

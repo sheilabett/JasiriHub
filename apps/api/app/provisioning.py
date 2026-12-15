@@ -26,6 +26,13 @@ GRANTS: dict[str, tuple[str, ...]] = {
     "delivery_zones": (SEL, INS, UPD),
     "store_locations": (SEL, INS, UPD),
     "audit_logs": (SEL, INS),  # append-only
+    "whatsapp_accounts": (SEL, INS, UPD),
+    "customers": (SEL, INS, UPD),
+    "conversations": (SEL, INS, UPD),
+    "messages": (SEL, INS, UPD),
+    "conversation_state": (SEL, INS, UPD),
+    "webhook_events": (SEL, INS, UPD),
+    "outbox_events": (SEL, INS, UPD),
 }
 # tenants: read, and update only the profile columns the owner may edit (never slug/status).
 TENANT_UPDATABLE = (
