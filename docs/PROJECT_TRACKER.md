@@ -1,6 +1,6 @@
 # JasiriHub Project Tracker
 
-**Tracker version:** 1.3  
+**Tracker version:** 1.4  
 **Updated:** 15 December 2026  
 **Pilot:** One Kenyan clothing retailer  
 **Delivery approach:** Managed pilot first; productise repeatable workflows into SaaS.
@@ -72,7 +72,7 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | ID | Work item | Status | Acceptance criteria |
 |---|---|---|---|
 | P2-01 | Confirm pilot workflow and shop policies | Ready | Document products, sizes, colours, stock process, pickup/delivery, payment, cancellation and returns |
-| P2-02 | Decide catalogue/inventory source of truth | Ready | Decide Meta catalogue sync/import/linking vs JasiriHub-managed stock; avoid double entry |
+| P2-02 | Decide catalogue/inventory source of truth | Done | Decided 15 Dec 2026: JasiriHub owns stock and price; products optionally link to a Meta catalogue item (spec 19) |
 | P2-03 | SQLAlchemy models and Alembic migrations | Not started | Reproducible migrations and upgrade tests |
 | P2-04 | Tenant, user and membership model | Not started | Tenant-scoped records and membership roles |
 | P2-05 | Authentication and session lifecycle | Not started | Secure login, refresh, logout and password hashing |
@@ -80,7 +80,7 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | P2-07 | Product and variant inventory model | Not started | Size/colour/SKU and per-variant stock; price/stock validated server-side |
 | P2-08 | Audit trail and business profile | Not started | Sensitive changes attributed to actor and tenant |
 | P2-09 | Minimal operator dashboard | Not started | Owner can manage permitted business records |
-| P2-10 | Confirm Proposed decisions: payments (spec 18), inventory ownership (19), Meta route (20), languages (22) | Ready | Decisions recorded; spec items updated from Proposed to Decided |
+| P2-10 | Confirm Proposed decisions: payments (spec 18), inventory ownership (19), Meta route (20), languages (22) | Done | Decided 15 Dec 2026: tenant-configurable payment methods with staff confirmation, STK push later (18); JasiriHub-owned stock (19); manual Meta onboarding for pilot, Embedded Signup before a second tenant (20); English and Swahili (22) |
 | P2-11 | Stock ledger, reservation, order sequences, delivery zones (spec 19) | Not started | Concurrency tests prove no oversell; reservation expiry job idempotent |
 | P2-12 | MFA, email verification, invitations, password reset, session reuse detection (spec 25) | Not started | Security tests pass; owners must use MFA |
 | P2-13 | Row-level security and tenant-context tests against RLS-enabled DB (spec 25) | Not started | Cross-tenant tests pass with RLS on |
@@ -89,6 +89,7 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | P2-16 | Staging environment, deployment pipeline, rollback rehearsal, ADR for host/region (spec 24) | Not started | Staging deploys from main; rollback rehearsed |
 | P2-17 | Draft ToS, privacy policy, DPA; confirm controller/processor and ODPC position with counsel (spec 21) | Ready | Documents reviewed by counsel before pilot data is processed |
 | P2-18 | Confirm NFR targets with pilot shop and budget (spec 17) | Ready | NFR table marked Decided |
+| P2-19 | Tenant payment methods: model, owner-only audited CRUD, bilingual instructions, payout-change alerts (spec 18.1, PAY-04/05) | Not started | Owner can configure methods; payout edits audited and alerted; assistant can quote only saved details |
 
 ## Phase 3 — WhatsApp channel
 **Phase status: Not started.**
@@ -122,7 +123,7 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | P4-07 | Order status and human handover | Not started | Staff can take over; valid state transitions audited |
 | P4-08 | Optional AI intent extraction | Not started | Structured output only; invalid/low-confidence output cannot mutate business state |
 | P4-09 | End-to-end retail pilot tests | Not started | Enquiry → stock check → customer confirmation → order → owner alert |
-| P4-10 | Payment method/status recording and staff confirmation (spec 18) | Not started | Customer cannot confirm payment; refund-required flag on cancel |
+| P4-10 | Payment method/status recording and staff confirmation (spec 18) | Not started | Order payment fields and statuses; customer-reported reference; staff confirmation; reference-reuse flag; no 'paid' wording before confirmed (PAY-01, 02, 06, 07) |
 | P4-11 | Staff reply from dashboard and handover release (spec 26.1) | Not started | Staff can reply in window and hand back to assistant |
 | P4-12 | AI safeguards: prompt-injection tests, cost caps, evaluation set (≥100 examples), provider data terms (spec 23, 21.10) | Not started | Accuracy threshold met or AI stays disabled |
 | P4-13 | Abuse and fraud controls (spec 27.4) | Not started | Rate limits and approval rules tested |

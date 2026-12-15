@@ -1,10 +1,10 @@
 # JasiriHub — Technical Specification & Engineering Blueprint
 
-**Version:** 0.2.0 (draft — production-requirements revision)  
+**Version:** 0.2.1 (draft — production-requirements revision)  
 **Date:** 15 December 2026  
 **Owner:** Sheila (product and engineering). **Approver:** to be named before v1.0.  
-**Status of new content:** Sections 17–27 add production requirements. Items marked **Proposed** are working defaults awaiting owner confirmation; they are not final decisions. Requirement IDs (e.g. NFR-01, PAY-01) are referenced from `PROJECT_TRACKER.md`.  
-**Change log:** 0.1.0 initial blueprint · 0.2.0 adds NFRs, payments, inventory ledger, Meta platform model, compliance, languages/message types, operations, AI safeguards, identity, API conventions, tenant lifecycle and the missing data model and endpoints. Product concept and deliverables are unchanged.  
+**Status of new content:** Sections 17–27 add production requirements. Items marked **Proposed** are working defaults awaiting owner confirmation. Items marked **Decided** were confirmed by the owner on 15 December 2026 (payments, inventory ownership, Meta onboarding route, languages). Requirement IDs (e.g. NFR-01, PAY-01) are referenced from `PROJECT_TRACKER.md`.  
+**Change log:** 0.1.0 initial blueprint · 0.2.1 records the four Phase 2 decisions; payments now use tenant-configurable payment methods · 0.2.0 adds NFRs, payments, inventory ledger, Meta platform model, compliance, languages/message types, operations, AI safeguards, identity, API conventions, tenant lifecycle and the missing data model and endpoints. Product concept and deliverables are unchanged.  
 **Product direction:** Hybrid automation consultancy → repeatable SaaS  
 **Initial product:** WhatsApp customer enquiry and order automation  
 **Initial market:** Kenyan SMEs; first pilot is a retail/clothing business. Default currency KES and timezone Africa/Nairobi. Each tenant connects its own WhatsApp Business number. Owner/staff alerts use configured WhatsApp and email destinations, subject to provider policy and consent.
@@ -377,7 +377,7 @@ This is a planning estimate, not a delivery guarantee. Meta verification, number
 3. Owner/staff alert destinations and proof of consent/verification.
 4. Production API host, region and monthly operating budget.
 5. AI provider and per-tenant limits; keep AI optional until costed.
-6. Confirm the **Proposed** defaults: payment model (18), inventory ownership (19), Meta onboarding route (20), languages (22).
+6. ~~Confirm the Proposed defaults for payments, inventory, Meta route and languages~~ — decided 15 Dec 2026 (Sections 18, 19, 20, 22). Still Proposed: NFR targets (17), retention periods (21.4), reservation window (19.2), AI accuracy threshold (23).
 7. Legal position (controller/processor, ODPC registration, cross-border transfer basis) confirmed with qualified counsel (21).
 8. Confirm the proposed NFR targets (17) with the pilot shop and budget.
 
@@ -415,17 +415,33 @@ Load and resilience tests (P5-04) are measured against this table.
 
 ## 18. Payments and order financial state
 
-**Proposed v1 model: record, do not execute.** JasiriHub records how an order will be paid and whether staff have confirmed payment. It does not move money. This is consistent with the existing non-goal of autonomous payment/refund execution. M-PESA STK push (Safaricom Daraja) and automatic reconciliation remain a later module.
+**Decided (15 Dec 2026): each tenant configures its own payment methods and payment details; v1 records payment, it does not execute it. M-PESA STK push is a planned later module.**
 
-- `orders` gains: `payment_method` (`cash_on_delivery`, `pay_on_pickup`, `mpesa_manual`), `payment_status` (`not_required`, `pending`, `confirmed`, `failed`, `refunded`), `payment_reference` (optional, for example an M-PESA transaction code typed by staff), `payment_confirmed_by`, `payment_confirmed_at`.
-- Only an authenticated staff user can set `payment_status` to `confirmed`, and the change is audited. A customer message cannot confirm payment.
+JasiriHub shows the customer the tenant's configured payment instructions, captures any payment reference the customer reports, and lets staff confirm payment. It does not move money, consistent with the non-goal of autonomous payment/refund execution.
+
+### 18.1 Tenant payment methods
+New table `payment_methods`: `id, tenant_id, type, label, details (structured JSON), instructions_en, instructions_sw, requires_reference (boolean), enabled, sort_order, created_by, updated_by, updated_at`.
+
+- `type` values: `mpesa_paybill` (paybill number, account-number format), `mpesa_till` (till number), `mpesa_send_money` (phone number and registered name), `bank_transfer` (bank, account name, account number, branch), `cash_on_delivery`, `pay_on_pickup`, `other`, and in future `mpesa_stk`.
+- `instructions_*` are the exact customer-facing words per language (Section 22); defaults are generated from `details` and can be edited by the owner.
+- A tenant needs at least one enabled method before orders can be confirmed. Methods can be limited per fulfilment type (for example, COD only for delivery) via `details.allowed_fulfilment`.
+
+### 18.2 Order payment fields
+- `orders` gains: `payment_method_id`, snapshot columns `payment_method_label` and `payment_instructions_snapshot` (so later edits never rewrite history), `payment_status` (`not_required`, `pending`, `reported`, `confirmed`, `failed`, `refunded`), `payment_reference` (customer-reported or staff-entered, for example an M-PESA transaction code), `payment_reported_at`, `payment_confirmed_by`, `payment_confirmed_at`.
+- Flow: customer picks a method, assistant sends that method's instructions, customer may send their transaction reference (`pending` to `reported`), staff verify against their own M-PESA or bank records and set `confirmed`.
+
+### 18.3 Rules
 - PAY-01: the customer-facing reply never states an order is "paid" unless `payment_status = confirmed`.
-- PAY-02: cancellation after `payment_status = confirmed` creates a `refund_required` flag and an audit entry; refunds are performed outside JasiriHub by staff.
-- PAY-03: `payments` table is deferred until Daraja integration; when added it must be idempotent on the M-PESA receipt number and tenant-scoped.
+- PAY-02: cancellation after `payment_status = confirmed` sets a `refund_required` flag and an audit entry; refunds are performed outside JasiriHub by staff.
+- PAY-03: the `payments` table and Daraja adapter are deferred until the STK push module. When added they must be idempotent on the M-PESA receipt number, tenant-scoped, and reuse the same order fields.
+- PAY-04: only the owner role can create or edit payment methods. Every change is audited with before and after values, and a change to payout details (paybill, till, phone, bank account) sends an alert to the owner's verified alert destination. Redirecting payments is a classic fraud route.
+- PAY-05: payment details quoted to customers come only from enabled `payment_methods` records. The AI layer and customer messages can never supply or alter them.
+- PAY-06: a customer-reported reference is stored verbatim, is never treated as proof of payment, and is checked for reuse (the same reference on another order of the tenant raises a flag for staff).
+- PAY-07: payment statuses move only through allowed transitions (for example `confirmed` cannot return to `pending`), validated in the domain service and audited.
 
 ## 19. Inventory, reservation and fulfilment
 
-**Proposed: JasiriHub owns stock and price; products may optionally link to a Meta catalogue item.** This avoids double entry of descriptions and images while keeping a trusted source for availability. (Alternatives remain tracked in P2-02.)
+**Decided (15 Dec 2026): JasiriHub owns stock and price; products may optionally link to a Meta catalogue item.** This avoids double entry of descriptions and images while keeping a trusted source for availability. (Alternatives were considered under P2-02 and not chosen.)
 
 ### 19.1 Stock ledger
 - New table `stock_movements`: `id, tenant_id, variant_id, delta (signed int), reason (opening, sale_reserved, reservation_released, sale_committed, restock, adjustment, return, damage), order_id (nullable), actor_id (nullable), note, created_at`. Append-only.
@@ -449,7 +465,7 @@ Load and resilience tests (P5-04) are measured against this table.
 
 ## 20. Meta WhatsApp platform operating model
 
-- **Proposed onboarding route:** pilot uses a manually configured Meta business account and number owned by the shop. Embedded Signup and Meta Tech Provider status are a gated Phase 5 item (P5-08), required before onboarding any tenant other than the pilot. Business verification lead time is treated as a schedule risk.
+- **Decided onboarding route (15 Dec 2026):** pilot uses a manually configured Meta business account and number owned by the shop. Embedded Signup and Meta Tech Provider status are a gated Phase 5 item (P5-08), required before onboarding any tenant other than the pilot. Business verification lead time is treated as a schedule risk.
 - **Billing responsibility (decision required):** the pilot tenant's own WhatsApp Business Account carries its Meta charges via its own payment method. JasiriHub's service fee is separate and Meta costs are passed through visibly in metering (P5-06). Confirm against current Meta pricing before pilot go-live.
 - **Templates:** new table `message_templates` (`tenant_id, name, language, category, body, meta_status (draft, submitted, approved, rejected, paused), meta_template_id, last_synced_at`). Required initial templates: owner order alert, owner handover alert, customer order confirmation after service window, order ready/out-for-delivery update. Sending outside the service window is blocked unless an approved template exists; the sender records the block and surfaces it to staff.
 - **Service window tracking:** `conversations.last_customer_message_at` is authoritative for the 24-hour window.
@@ -475,7 +491,7 @@ This section lists engineering requirements. Legal conclusions must be confirmed
 
 ## 22. Languages, message types and content
 
-- **Proposed languages:** English and Swahili. Customers often mix languages; deterministic menus and templates exist in both, while the AI layer handles mixed text. Unsupported or low-confidence language routes to a human. Sheng is best-effort via AI and not part of deterministic flows.
+- **Decided languages (15 Dec 2026):** English and Swahili. Customers often mix languages; deterministic menus and templates exist in both, while the AI layer handles mixed text. Unsupported or low-confidence language routes to a human. Sheng is best-effort via AI and not part of deterministic flows.
 - Template and FAQ content is stored per `language` (`en`, `sw`) with a tenant default.
 - **Message types.** Text, interactive replies (buttons/lists) and Meta product/catalogue replies are supported. Images, voice notes, documents, location pins, stickers and reactions are stored and shown to staff, and the customer receives a polite reply that the assistant handles text only and offers handover. Voice transcription is out of scope for v1. Unknown types are stored safely (Section 7.1).
 - Phone numbers are normalised to E.164 on ingest; display names are untrusted input.
@@ -530,13 +546,14 @@ This section lists engineering requirements. Legal conclusions must be confirmed
 | GET/POST/PATCH | `/business/users`, `/business/invitations` | Staff and invitations | 2 |
 | GET/POST/PATCH | `/business/faqs` | FAQ and policy content by language | 2 |
 | GET/POST/PATCH | `/business/delivery-zones`, `/business/locations` | Fulfilment settings | 2 |
+| GET/POST/PATCH | `/business/payment-methods` | Tenant payment methods and instructions (owner only, audited) | 2 |
 | POST | `/products/{id}/variants/{vid}/stock-adjustments` | Audited stock change | 2 |
 | GET | `/products/{id}/variants/{vid}/stock-movements` | Stock history | 2 |
 | GET/PATCH | `/customers`, `/customers/{id}` | Customer records, opt-out state | 3 |
 | GET/POST/PATCH | `/business/message-templates` | Template drafts and status | 3 |
 | POST | `/conversations/{id}/messages` | Staff reply from dashboard (respects service window) | 4 |
 | POST | `/conversations/{id}/handover/release` | Return conversation to the assistant | 4 |
-| PATCH | `/orders/{id}/payment` | Staff payment confirmation | 4 |
+| PATCH | `/orders/{id}/payment` | Staff payment confirmation or status change | 4 |
 | GET | `/admin/events`, POST `/admin/events/{id}/replay` | Inspect and replay failed inbox/outbox items (platform administrator) | 3 |
 | POST | `/admin/tenants`, PATCH `/admin/tenants/{id}/status` | Provision, suspend, offboard | 2 |
 | POST | `/privacy/exports`, `/privacy/erasures` | Data subject requests (operator-run) | 5 |
@@ -547,7 +564,7 @@ Dashboard live updates use polling at 10-second intervals in v1; server-sent eve
 ## 27. Additional data model, worker behaviour and tenant lifecycle
 
 ### 27.1 Additional tables
-`stock_movements`, `order_sequences`, `delivery_zones`, `store_locations`, `faq_entries` (`tenant_id, language, question, answer, active, updated_by`), `business_settings` (hours, default language, reservation window, handover rules), `message_templates`, `consent_records` (`tenant_id, subject_type, subject_id, purpose, granted_at, revoked_at, evidence`), `refresh_sessions`, `invitations`, `password_reset_tokens`, `user_mfa`, `handover_assignments` (`conversation_id, assigned_user_id, started_at, ended_at, reason`), `conversation_notes`, `idempotency_keys`, `usage_events` (`tenant_id, kind, units, provider, occurred_at`), `privacy_requests`. Column types, lengths and enums are defined in the first migration and mirrored in `docs/data-dictionary.md`.
+`payment_methods`, `stock_movements`, `order_sequences`, `delivery_zones`, `store_locations`, `faq_entries` (`tenant_id, language, question, answer, active, updated_by`), `business_settings` (hours, default language, reservation window, handover rules), `message_templates`, `consent_records` (`tenant_id, subject_type, subject_id, purpose, granted_at, revoked_at, evidence`), `refresh_sessions`, `invitations`, `password_reset_tokens`, `user_mfa`, `handover_assignments` (`conversation_id, assigned_user_id, started_at, ended_at, reason`), `conversation_notes`, `idempotency_keys`, `usage_events` (`tenant_id, kind, units, provider, occurred_at`), `privacy_requests`. Column types, lengths and enums are defined in the first migration and mirrored in `docs/data-dictionary.md`.
 
 ### 27.2 Worker behaviour
 - Jobs are claimed with `SELECT ... FOR UPDATE SKIP LOCKED` and a lease; expired leases return to the queue.
