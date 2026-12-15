@@ -71,7 +71,7 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 
 | ID | Work item | Status | Acceptance criteria |
 |---|---|---|---|
-| P2-01 | Confirm pilot workflow and shop policies | Ready | Document products, sizes, colours, stock process, pickup/delivery, payment, cancellation and returns |
+| P2-01 | Confirm pilot workflow and shop policies | In progress | Bilingual questionnaire drafted (docs/PILOT_QUESTIONNAIRE.md); done when the shop owner's answers are recorded and loaded into the catalogue, payment methods, delivery zones and FAQs |
 | P2-02 | Decide catalogue/inventory source of truth | Done | Decided 15 Dec 2026: JasiriHub owns stock and price; products optionally link to a Meta catalogue item (spec 19) |
 | P2-03 | SQLAlchemy models and Alembic migrations | Done (branch phase-2) | Models + Alembic migrations 0003/0004; up/down tested on real PostgreSQL and in CI |
 | P2-04 | Tenant, user and membership model | Done (branch phase-2) | Tenants, users, memberships, per-tenant service entitlements |
