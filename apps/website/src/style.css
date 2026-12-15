@@ -19,3 +19,5 @@ footer{max-width:1240px;width:calc(100% - 80px);min-height:100px;margin:auto;dis
 .form-status-ok{background:#e3f3e8;color:#14532d}
 .form-status-error{background:#fde8e6;color:#7f1d1d}
 .form-submit:disabled{opacity:.6;cursor:wait}
+
+.nav-links .nav-login{color:var(--forest)}.nav-links .nav-signup{padding:11px 16px;border-radius:7px;border:1.5px solid var(--forest);color:var(--forest);background:transparent}.nav-links .nav-signup:hover{background:var(--forest);color:white}@media(max-width:760px){.nav-links .nav-login,.nav-links .nav-signup{text-align:center}}
