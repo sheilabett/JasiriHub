@@ -16,11 +16,17 @@ API are exactly as you left them. Everything below is what you do, in order, to 
 - **Not verified:** anything against Meta's real servers (no credentials), the Supabase database (not touched), the dashboard
   in a real browser unless stated in the dashboard section below, and the Render free-plan behaviour of the inline worker.
 
+## Local leftovers on this Mac
+I installed PostgreSQL 16 with Homebrew for testing (`brew services stop postgresql@16` to stop it, `brew uninstall postgresql@16`
+to remove it). It holds scratch databases only (`jasirihub_dev`, `jasirihub_test`, `jasirihub_scratch3`); Supabase was never touched.
+
 ## Morning steps
 
-### 1. Review and merge `phase-2`
-Open the PR for `phase-2` into `main`, check CI is green (it now runs ruff, pytest on SQLite + PostgreSQL, a migration up/down check,
-the website and dashboard builds, gitleaks), and merge.
+### 1. Review and merge `phase-2` (PR #16)
+CI runs ruff, pytest on SQLite + PostgreSQL, a migration up/down check, the website and dashboard builds, and gitleaks.
+`api`, `dashboard` and `website` are green. The `secrets` check is red on this PR only because an *earlier commit* once held a fake
+sample password in a dashboard test (already removed from the code; see the PR comment). **Squash-merge** so the history on `main`
+is clean. Then retarget PR #17 (`phase-3`) to `main`.
 
 ### 2. Apply the new database schema to Supabase (admin login, from `apps/api`)
 ```bash
@@ -44,7 +50,7 @@ Sign in at `https://sheilabett.github.io/JasiriHub/dashboard/`, set a new passwo
 products, payment methods and FAQs. Create a staff user and sign in as them to see the role limits.
 To see service entitlements work: `python -m app.cli set-services --tenant milo --disable orders` and refresh.
 
-### 5. Merge `phase-3` and connect WhatsApp (optional, needs Meta)
+### 5. Merge `phase-3` (PR #17) and connect WhatsApp (optional, needs Meta)
 Follow [`WHATSAPP_SETUP.md`](WHATSAPP_SETUP.md). Merge `phase-3`, apply migrations `0005`-`0006` and re-run the provisioning script
 (same commands as step 2), set `META_APP_SECRET` on Render, and copy the generated `META_VERIFY_TOKEN` into Meta's webhook screen.
 The system stays in `dry_run` (replies recorded, not sent) until you set `WHATSAPP_SEND_MODE=live`.
