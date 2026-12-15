@@ -1,0 +1,60 @@
+import logging
+
+import httpx
+
+from app.config import settings
+
+logger = logging.getLogger("jasirihub.notifications")
+RESEND_URL = "https://api.resend.com/emails"
+
+
+def notifications_enabled() -> bool:
+    return bool(settings.resend_api_key and settings.notify_email_to)
+
+
+def _one_line(value: str, limit: int) -> str:
+    return " ".join(value.split())[:limit]
+
+
+def notify_new_enquiry(data: dict[str, str]) -> None:
+    """Email the owner about a new enquiry. Never raises: a failed email must not affect the visitor.
+
+    Logs only the enquiry id and outcome, never names, emails, phone numbers or message text.
+    """
+    subject = f"New JasiriHub enquiry: {_one_line(data['business_name'], 80)}"
+    text = "\n".join(
+        [
+            "A new consultation request was submitted on the JasiriHub website.",
+            "",
+            f"Business: {data['business_name']}",
+            f"Contact: {data['contact_person']}",
+            f"Email: {data['email']}",
+            f"Phone / WhatsApp: {data['phone']}",
+            f"Business type: {data['business_type']}",
+            "",
+            "What they want to automate:",
+            data["needs"],
+            "",
+            f"Reference: {data['id']}",
+        ]
+    )
+    try:
+        response = httpx.post(
+            RESEND_URL,
+            headers={"Authorization": f"Bearer {settings.resend_api_key}"},
+            json={
+                "from": settings.notify_email_from,
+                "to": [settings.notify_email_to],
+                "reply_to": data["email"],
+                "subject": subject,
+                "text": text,
+            },
+            timeout=10,
+        )
+    except httpx.HTTPError as exc:
+        logger.warning("enquiry email not sent id=%s error=%s", data["id"], type(exc).__name__)
+        return
+    if response.status_code >= 300:
+        logger.warning("enquiry email rejected id=%s status=%s", data["id"], response.status_code)
+    else:
+        logger.info("enquiry email sent id=%s", data["id"])

@@ -191,6 +191,8 @@ The repository includes `render.yaml`. One-time setup:
 4. In GitHub, set the repository variable `VITE_API_BASE_URL` to that URL (no trailing slash), then re-run **Deploy website to GitHub Pages**.
 5. Submit the website form and confirm the row appears (`python -m app.cli list`, or Supabase Table Editor).
 
+**Enquiry email alerts:** create a free [Resend](https://resend.com) account using the email that should receive alerts, create an API key, and add it in Render (service > Environment) as `RESEND_API_KEY`. `NOTIFY_EMAIL_TO` is set in `render.yaml`. With no verified domain, Resend only delivers to the account owner's own address, which is what we need. Sending happens after the enquiry is saved, so an email failure never affects the visitor; failures appear in the Render logs as `enquiry email not sent/rejected` with the enquiry id only.
+
 Free-plan notes: the service sleeps after about 15 idle minutes, so the first request can take up to a minute (the form tells visitors). This is fine for the website form but not for WhatsApp webhooks (Phase 3), which need an always-on paid instance. Migrations are run manually with the admin URL (`alembic upgrade head`).
 
 ## Phase 1 exit criteria

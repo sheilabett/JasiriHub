@@ -21,6 +21,11 @@ services:
         value: INFO
       - key: CORS_ORIGINS
         value: https://sheilabett.github.io
-      # Secret: set in the Render dashboard (limited jasirihub_app role URL), never in this file.
+      # New-enquiry email to the owner (Resend). Without RESEND_API_KEY no email is sent.
+      - key: NOTIFY_EMAIL_TO
+        value: sheilahbett@gmail.com
+      # Secrets: set in the Render dashboard, never in this file.
+      - key: RESEND_API_KEY
+        sync: false
       - key: DATABASE_URL
         sync: false

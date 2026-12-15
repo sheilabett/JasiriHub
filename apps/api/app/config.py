@@ -14,6 +14,10 @@ class Settings(BaseSettings):
     # Admin/owner connection used only by Alembic migrations and role provisioning.
     # Falls back to database_url when empty (e.g. local development).
     migration_database_url: str = ""
+    # Owner notification for new enquiries (Resend HTTPS API; SMTP is blocked on free hosts).
+    resend_api_key: str = ""
+    notify_email_to: str = ""
+    notify_email_from: str = "JasiriHub <onboarding@resend.dev>"
     # Enquiry form abuse limits (per client IP, per process).
     enquiry_rate_limit: int = 5
     enquiry_rate_window_seconds: int = 3600
