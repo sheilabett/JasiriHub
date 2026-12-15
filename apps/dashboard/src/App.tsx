@@ -1,0 +1,106 @@
+import { useMemo } from "react";
+import type { TokenStore } from "./api/client";
+import { SessionProvider, useAuthed, useSession } from "./auth/session";
+import { createLocalTokenStore } from "./auth/storage";
+import { Layout } from "./components/Layout";
+import { Loading } from "./components/ui";
+import { config } from "./config";
+import { resolveRoute, routeAccess } from "./permissions";
+import { useHashPath } from "./router";
+import { ActivityPage } from "./pages/Activity";
+import { CataloguePage } from "./pages/Catalogue";
+import { DeliveryZonesPage, LocationsPage } from "./pages/OrderSetup";
+import { FaqsPage } from "./pages/Faqs";
+import { ForcePasswordChange } from "./pages/ForcePasswordChange";
+import { NotAvailable } from "./pages/NotAvailable";
+import { Overview } from "./pages/Overview";
+import { PaymentMethodsPage } from "./pages/PaymentMethods";
+import { ProductDetailPage } from "./pages/ProductDetail";
+import { ProfilePage } from "./pages/Profile";
+import { SecurityPage } from "./pages/Security";
+import { SignIn } from "./pages/SignIn";
+import { TeamPage } from "./pages/Team";
+
+function NotConnected() {
+  return (
+    <main className="auth-screen">
+      <div className="auth-card">
+        <p className="brand-mark">JasiriHub</p>
+        <h1>Dashboard not connected</h1>
+        <p>
+          This dashboard has not been connected to the JasiriHub service yet, so sign-in is unavailable. If you run
+          this site, set <code>VITE_API_BASE_URL</code> and rebuild.
+        </p>
+      </div>
+    </main>
+  );
+}
+
+function Shell() {
+  const { profile } = useAuthed();
+  const [path] = useHashPath();
+  const { route, params } = resolveRoute(path);
+
+  if (route === null) {
+    return (
+      <Layout activeId={null}>
+        <NotAvailable reason="unknown" />
+      </Layout>
+    );
+  }
+  const access = routeAccess(route, profile);
+  if (access !== "ok") {
+    return (
+      <Layout activeId={null}>
+        <NotAvailable reason={access} />
+      </Layout>
+    );
+  }
+
+  let page;
+  switch (route.id) {
+    case "overview": page = <Overview />; break;
+    case "catalogue": page = <CataloguePage />; break;
+    case "product": page = <ProductDetailPage id={params.id ?? ""} key={params.id} />; break;
+    case "faqs": page = <FaqsPage />; break;
+    case "payment-methods": page = <PaymentMethodsPage />; break;
+    case "delivery-zones": page = <DeliveryZonesPage />; break;
+    case "locations": page = <LocationsPage />; break;
+    case "profile": page = <ProfilePage />; break;
+    case "team": page = <TeamPage />; break;
+    case "activity": page = <ActivityPage />; break;
+    case "security": page = <SecurityPage />; break;
+    default: page = <NotAvailable reason="unknown" />;
+  }
+  return <Layout activeId={route.id}>{page}</Layout>;
+}
+
+function Gate() {
+  const { state } = useSession();
+  if (state.status === "loading") {
+    return (
+      <main className="auth-screen">
+        <Loading label="Loading your workspace…" />
+      </main>
+    );
+  }
+  if (state.status === "anonymous" || state.status === "mfa") return <SignIn />;
+  if (state.profile.must_change_password) return <ForcePasswordChange />;
+  return <Shell />;
+}
+
+export interface AppProps {
+  baseUrl?: string;
+  store?: TokenStore;
+  fetchImpl?: typeof fetch;
+}
+
+export default function App({ baseUrl = config.apiBaseUrl, store, fetchImpl }: AppProps) {
+  const tokenStore = useMemo(() => store ?? createLocalTokenStore(), [store]);
+  if (!baseUrl) return <NotConnected />;
+  return (
+    <SessionProvider baseUrl={baseUrl} store={tokenStore} fetchImpl={fetchImpl}>
+      <Gate />
+    </SessionProvider>
+  );
+}
