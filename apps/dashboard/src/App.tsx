@@ -14,6 +14,7 @@ import { ConversationPage, ConversationsPage } from "./pages/Conversations";
 import { FaqsPage } from "./pages/Faqs";
 import { ForcePasswordChange } from "./pages/ForcePasswordChange";
 import { NotAvailable } from "./pages/NotAvailable";
+import PlatformApp, { isPlatformPath } from "./platform/PlatformApp";
 import { Overview } from "./pages/Overview";
 import { PaymentMethodsPage } from "./pages/PaymentMethods";
 import { ProductDetailPage } from "./pages/ProductDetail";
@@ -102,7 +103,10 @@ export interface AppProps {
 
 export default function App({ baseUrl = config.apiBaseUrl, store, fetchImpl }: AppProps) {
   const tokenStore = useMemo(() => store ?? createLocalTokenStore(), [store]);
+  const [path] = useHashPath();
   if (!baseUrl) return <NotConnected />;
+  // The platform console has its own client and in-memory session; it never touches the tenant token store.
+  if (isPlatformPath(path)) return <PlatformApp baseUrl={baseUrl} {...(fetchImpl ? { fetchImpl } : {})} />;
   return (
     <SessionProvider baseUrl={baseUrl} store={tokenStore} fetchImpl={fetchImpl}>
       <Gate />

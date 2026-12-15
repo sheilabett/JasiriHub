@@ -42,3 +42,7 @@ services:
         sync: false
       - key: DATABASE_URL
         sync: false
+      # Platform-admin console. Connection string for the separate limited role jasirihub_platform
+      # (scripts/provision_platform_role.py). Leave unset to keep the console off.
+      - key: PLATFORM_DATABASE_URL
+        sync: false

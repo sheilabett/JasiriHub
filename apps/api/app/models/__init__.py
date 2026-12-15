@@ -1,6 +1,7 @@
 from app.models.business import AuditLog, DeliveryZone, FaqEntry, PaymentMethod, StoreLocation
 from app.models.catalogue import Product, ProductVariant, StockMovement
 from app.models.enquiry import Enquiry
+from app.models.platform import PlatformAdmin
 from app.models.tenancy import Membership, RefreshSession, Tenant, TenantService, User
 from app.models.whatsapp import (
     Conversation,
@@ -26,6 +27,7 @@ __all__ = [
     "FaqEntry",
     "Membership",
     "PaymentMethod",
+    "PlatformAdmin",
     "Product",
     "ProductVariant",
     "RefreshSession",

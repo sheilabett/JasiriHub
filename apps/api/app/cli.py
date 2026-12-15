@@ -7,33 +7,37 @@ Tenants, owners and service entitlements are managed here, never through the ten
     python -m app.cli create-owner --tenant milo --email owner@example.com --name "Owner Name"
     python -m app.cli set-services --tenant milo [--enable a,b] [--disable c]
     python -m app.cli set-tenant-status --tenant milo --status suspended|active
+    python -m app.cli create-platform-admin --email you@example.com --name "Your Name"  # console login
+    python -m app.cli reset-platform-admin --email you@example.com      # lost password or phone
     python -m app.cli purge-events [--days 30]       # delete old raw WhatsApp payloads (retention)
     python -m app.cli list [--status new]            # website enquiries
     python -m app.cli mark <id> <status>
 """
 
 import argparse
-import re
 
-from email_validator import EmailNotValidError, validate_email
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import audit, security
+from app import audit, platform_ops, security
 from app.db import get_admin_engine
-from app.models import Enquiry, Membership, Tenant, TenantService, User
-from app.service_catalog import PILOT_SERVICES, SERVICES
+from app.models import Enquiry, PlatformAdmin, Tenant, TenantService
+from app.platform_ops import PlatformError
+from app.service_catalog import PILOT_SERVICES
 
 STATUSES = ("new", "contacted", "closed", "spam")
-SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$")
+
+
+def _fail(exc: PlatformError):
+    raise SystemExit(exc.message) from None
 
 
 def _services(value: str | None, default: tuple[str, ...] = ()) -> list[str]:
     keys = [k.strip() for k in value.split(",") if k.strip()] if value else list(default)
-    unknown = [k for k in keys if k not in SERVICES]
-    if unknown:
-        raise SystemExit(f"Unknown service(s): {', '.join(unknown)}. Valid: {', '.join(SERVICES)}")
-    return keys
+    try:
+        return platform_ops.check_services(keys)
+    except PlatformError as exc:
+        _fail(exc)
 
 
 def _tenant(db: Session, slug: str) -> Tenant:
@@ -43,55 +47,48 @@ def _tenant(db: Session, slug: str) -> Tenant:
     return tenant
 
 
-def _grant(db: Session, tenant: Tenant, keys: list[str]) -> None:
-    have = set(db.scalars(select(TenantService.service_key).where(TenantService.tenant_id == tenant.id)))
-    for key in keys:
-        if key not in have:
-            db.add(TenantService(tenant_id=tenant.id, service_key=key))
+_grant = platform_ops.grant
 
 
 def create_tenant(db: Session, name: str, slug: str, services: list[str]) -> Tenant:
-    if not SLUG_RE.match(slug):
-        raise SystemExit("Slug must be 3-60 chars: lowercase letters, digits and hyphens.")
-    if db.scalar(select(Tenant.id).where(Tenant.slug == slug)):
-        raise SystemExit(f"Slug '{slug}' is already taken.")
-    tenant = Tenant(name=name, slug=slug)
-    db.add(tenant)
-    db.flush()
-    _grant(db, tenant, services)
-    audit.record(
-        db,
-        tenant_id=tenant.id,
-        actor_user_id=None,
-        action="platform.create_tenant",
-        entity_type="tenant",
-        entity_id=tenant.id,
-        after={"slug": slug, "services": services},
-    )
-    return tenant
+    try:
+        return platform_ops.create_tenant(db, name, slug, services)
+    except PlatformError as exc:
+        _fail(exc)
 
 
 def create_owner(db: Session, tenant: Tenant, email: str, name: str) -> str:
     try:
-        email = validate_email(email, check_deliverability=False).normalized.lower()
-    except EmailNotValidError as exc:
-        raise SystemExit(f"Invalid email address: {exc}") from None
-    if db.scalar(select(User.id).where(User.email == email)):
-        raise SystemExit("A user with that email already exists.")
+        return platform_ops.create_owner(db, tenant, email, name)[1]
+    except PlatformError as exc:
+        _fail(exc)
+
+
+def create_platform_admin(db: Session, email: str, name: str) -> str:
+    """Bootstrap a platform administrator for the web console. Returns the one-time temporary password."""
+    try:
+        email = platform_ops.normalise_email(email)
+    except PlatformError as exc:
+        _fail(exc)
+    if db.scalar(select(PlatformAdmin.id).where(PlatformAdmin.email == email)):
+        raise SystemExit("A platform administrator with that email already exists.")
     temp = security.temporary_password()
-    user = User(email=email, name=name, password_hash=security.hash_password(temp), must_change_password=True)
-    db.add(user)
-    db.flush()
-    db.add(Membership(tenant_id=tenant.id, user_id=user.id, role="owner"))
-    audit.record(
-        db,
-        tenant_id=tenant.id,
-        actor_user_id=None,
-        action="platform.create_owner",
-        entity_type="user",
-        entity_id=user.id,
-        after={"email": email},
+    db.add(
+        PlatformAdmin(email=email, name=" ".join(name.split()), password_hash=security.hash_password(temp))
     )
+    return temp
+
+
+def reset_platform_admin(db: Session, email: str) -> str:
+    """Recovery: new temporary password, two-step verification cleared (must re-enrol), unlocked."""
+    admin = db.scalar(select(PlatformAdmin).where(PlatformAdmin.email == email.strip().lower()))
+    if admin is None:
+        raise SystemExit("No platform administrator with that email.")
+    temp = security.temporary_password()
+    admin.password_hash = security.hash_password(temp)
+    admin.must_change_password = True
+    admin.mfa_enabled, admin.mfa_secret_enc, admin.mfa_last_step = False, None, None
+    admin.failed_login_count, admin.locked_until, admin.status = 0, None, "active"
     return temp
 
 
@@ -114,6 +111,11 @@ def main() -> None:
     p = sub.add_parser("set-tenant-status")
     p.add_argument("--tenant", required=True)
     p.add_argument("--status", required=True, choices=("active", "suspended"))
+    p = sub.add_parser("create-platform-admin")
+    p.add_argument("--email", required=True)
+    p.add_argument("--name", required=True)
+    p = sub.add_parser("reset-platform-admin")
+    p.add_argument("--email", required=True)
     p = sub.add_parser("purge-events")
     p.add_argument("--days", type=int, default=30)
     p = sub.add_parser("list")
@@ -174,6 +176,16 @@ def main() -> None:
             )
             db.commit()
             print(f"{tenant.slug} is now {args.status}.")
+        elif args.command == "create-platform-admin":
+            temp = create_platform_admin(db, args.email, args.name)
+            db.commit()
+            print(f"Platform administrator created.\nTemporary password (shown once): {temp}")
+            print("At first sign-in they must set a new password and enrol two-step verification.")
+        elif args.command == "reset-platform-admin":
+            temp = reset_platform_admin(db, args.email)
+            db.commit()
+            print(f"Reset done.\nTemporary password (shown once): {temp}")
+            print("Two-step verification was cleared; they must set a new password and enrol it again.")
         elif args.command == "purge-events":
             from app.whatsapp.worker import purge_old_events
 
