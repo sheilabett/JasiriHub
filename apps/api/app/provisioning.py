@@ -60,12 +60,25 @@ def provision(admin_url: str, password: str, role: str = ROLE) -> str:
         cur.execute("select exists (select 1 from pg_roles where rolname = %s)", (role,))
         exists = cur.fetchone()[0]
         verb = "ALTER" if exists else "CREATE"
-        cur.execute(
-            sql.SQL(
-                f"{verb} ROLE {{}} WITH LOGIN PASSWORD {{}} NOSUPERUSER NOCREATEDB NOCREATEROLE "
-                "NOBYPASSRLS NOINHERIT CONNECTION LIMIT 20"
-            ).format(ident, sql.Literal(password))
-        )
+        base = "NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT CONNECTION LIMIT 20"
+        try:
+            # Be explicit that this role can never bypass row-level security...
+            cur.execute(
+                sql.SQL(f"{verb} ROLE {{}} WITH LOGIN PASSWORD {{}} {base} NOBYPASSRLS").format(
+                    ident, sql.Literal(password)
+                )
+            )
+        except psycopg.errors.InsufficientPrivilege:
+            # ...but managed hosts (e.g. Supabase) do not let the admin role touch that attribute.
+            # A new role does not have BYPASSRLS by default, and we verify that below.
+            cur.execute(
+                sql.SQL(f"{verb} ROLE {{}} WITH LOGIN PASSWORD {{}} {base}").format(
+                    ident, sql.Literal(password)
+                )
+            )
+        cur.execute("select rolsuper or rolbypassrls from pg_roles where rolname = %s", (role,))
+        if cur.fetchone()[0]:
+            raise RuntimeError(f"Role {role} can bypass row-level security; refusing to continue.")
         cur.execute("select current_database()")
         db = sql.Identifier(cur.fetchone()[0])
         cur.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(db, ident))
