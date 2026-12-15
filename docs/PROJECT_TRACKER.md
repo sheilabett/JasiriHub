@@ -58,7 +58,7 @@ This is the source-of-truth delivery tracker. Update status only when work and a
 | P1-11 | Commit npm lockfile; CI uses `npm ci`; add lint/type checks, dependency and secret scanning | In progress | Lockfile committed, `npm ci`, ruff, npm audit, gitleaks and Dependabot added; confirm green CI run |
 | P1-12 | Pass contact variables to Pages deploy; replace alert fallback on contact form | In progress | Pages workflow passes repository variables; form uses own API with graceful fallback. Set the three repo variables and host the API to finish |
 | P1-13 | Reconcile website scope with docs (services, demonstrations, client-area page) | In progress | Client-area page already says coming soon; services/demos wording kept as written per owner decision |
-| P1-14 | New-enquiry email alert to owner (Resend) | In progress | Code and tests done; needs RESEND_API_KEY set on Render and one live test |
+| P1-14 | New-enquiry email alert to owner (Resend) | Done | Live test passed 15 Dec 2026: enquiry on production API emailed to owner; test row deleted |
 
 **Phase 1 exit gate:** API tests pass; website build succeeds; local API and website run; responsive review is recorded; CI passes; no secrets are tracked. Deployment is separate and requires approval after public contact details are ready.
 
