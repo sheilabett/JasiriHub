@@ -80,3 +80,45 @@ def send_platform_alert(subject: str, text: str) -> None:
             logger.warning("platform alert rejected status=%s", response.status_code)
     except httpx.HTTPError as exc:
         logger.warning("platform alert not sent error=%s", type(exc).__name__)
+
+
+def send_owner_invite(to: str, owner_name: str, business: str, link: str, hours: int) -> str:
+    """Email an owner their one-time sign-up link. Returns sent | not_configured | rejected | failed.
+
+    Never raises and never contains a password. Logs the outcome only, not the address or the link.
+    Without a verified sending domain Resend only delivers to the account owner, so other recipients are
+    rejected; the console then shows the link so it can be shared another way.
+    """
+    if not settings.resend_api_key:
+        return "not_configured"
+    text = "\n".join(
+        [
+            f"Hello {owner_name},",
+            "",
+            f"Your JasiriHub account for {business} is ready. Open this link to choose your password:",
+            link,
+            "",
+            f"The link works once and expires in {hours} hours. If it has expired, ask us for a new one.",
+            "If you were not expecting this, you can ignore this email.",
+        ]
+    )
+    try:
+        response = httpx.post(
+            RESEND_URL,
+            headers={"Authorization": f"Bearer {settings.resend_api_key}"},
+            json={
+                "from": settings.notify_email_from,
+                "to": [to],
+                "subject": f"Set up your JasiriHub account for {_one_line(business, 80)}",
+                "text": text,
+            },
+            timeout=10,
+        )
+    except httpx.HTTPError as exc:
+        logger.warning("owner invite not sent error=%s", type(exc).__name__)
+        return "failed"
+    if response.status_code >= 300:
+        logger.warning("owner invite rejected status=%s", response.status_code)
+        return "rejected"
+    logger.info("owner invite sent")
+    return "sent"

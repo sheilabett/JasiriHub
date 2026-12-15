@@ -59,7 +59,7 @@ def create_tenant(db: Session, name: str, slug: str, services: list[str]) -> Ten
 
 def create_owner(db: Session, tenant: Tenant, email: str, name: str) -> str:
     try:
-        return platform_ops.create_owner(db, tenant, email, name)[1]
+        return platform_ops.create_owner(db, tenant, email, name, invite=False)[1]
     except PlatformError as exc:
         _fail(exc)
 

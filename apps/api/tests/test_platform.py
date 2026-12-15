@@ -25,6 +25,12 @@ def admin(env):
     return env.platform_headers(ADMIN, secret), secret
 
 
+def accept_invite(env, invite, password=PASSWORD):
+    """Open the invitation link and choose a password, like the owner's browser does."""
+    token = invite["url"].rsplit("/", 1)[1]
+    return env.client.post(f"{T}/auth/invite/accept", json={"token": token, "new_password": password})
+
+
 def _create(
     env, h, slug="milo", services=("catalogue", "whatsapp_ai", "orders"), owner="owner@milo.example.com"
 ):
@@ -194,21 +200,22 @@ def test_create_business_and_owner_end_to_end(env, admin):
     assert body["tenant"]["slug"] == "milo" and body["tenant"]["status"] == "active"
     assert body["tenant"]["services"] == ["catalogue", "orders", "whatsapp_ai"]
     assert body["tenant"]["owner_count"] == 1
-    temp = body["owner"]["temporary_password"]
-    assert len(temp) >= 16
+    assert "temporary_password" not in r.text  # no password exists to send: the owner uses a one-time link
+    assert accept_invite(env, body["invite"]).status_code == 204
 
-    # the owner can sign in with it, must change it, and sees exactly the granted services
-    login = env.client.post(f"{T}/auth/login", json={"email": "owner@milo.example.com", "password": temp})
+    # the owner signs in with the password they chose and sees exactly the granted services
+    login = env.client.post(f"{T}/auth/login", json={"email": "owner@milo.example.com", "password": PASSWORD})
     assert login.status_code == 200
-    assert login.json()["must_change_password"] is True and login.json()["role"] == "owner"
+    assert login.json()["must_change_password"] is False and login.json()["role"] == "owner"
     assert {s["key"] for s in login.json()["services"]} == {"catalogue", "whatsapp_ai", "orders"}
 
     # attributed to the administrator, with no password in the audit trail
     rows = env.rows(AuditLog, action="platform.create_tenant")
     assert len(rows) == 1 and rows[0].actor_user_id and rows[0].after["slug"] == "milo"
     with env.admin() as db:
+        token = body["invite"]["url"].rsplit("/", 1)[1]
         for row in db.query(AuditLog).all():
-            assert temp not in str(row.after) and temp not in str(row.before)
+            assert PASSWORD not in str(row.after) and token not in str(row.after)
 
 
 def test_create_business_validation(env, admin):
@@ -247,16 +254,13 @@ def test_list_search_and_detail(env, admin):
 def test_changing_services_takes_effect_immediately_for_the_business(env, admin):
     h, _ = admin
     body = _create(env, h).json()
-    tid, temp = body["tenant"]["id"], body["owner"]["temporary_password"]
+    tid = body["tenant"]["id"]
     # owner settles their password and is working
+    assert accept_invite(env, body["invite"], NEW_PASSWORD).status_code == 204
     first = env.client.post(
-        f"{T}/auth/login", json={"email": "owner@milo.example.com", "password": temp}
+        f"{T}/auth/login", json={"email": "owner@milo.example.com", "password": NEW_PASSWORD}
     ).json()
     th = {"Authorization": f"Bearer {first['access_token']}"}
-    changed = env.client.post(
-        f"{T}/auth/change-password", headers=th, json={"current_password": temp, "new_password": NEW_PASSWORD}
-    )
-    th = {"Authorization": f"Bearer {changed.json()['access_token']}"}
     assert env.client.get(f"{T}/products", headers=th).status_code == 200
 
     r = env.client.put(f"{P}/tenants/{tid}/services", headers=h, json={"services": ["orders"]})
@@ -342,9 +346,10 @@ def test_add_another_owner(env, admin):
         f"{P}/tenants/{tid}/owners", headers=h, json={"email": "partner@milo.example.com", "name": "Partner"}
     )
     assert r.status_code == 201 and r.json()["user"]["role"] == "owner"
+    assert "temporary_password" not in r.text
+    assert accept_invite(env, r.json()["invite"]).status_code == 204
     login = env.client.post(
-        f"{T}/auth/login",
-        json={"email": "partner@milo.example.com", "password": r.json()["temporary_password"]},
+        f"{T}/auth/login", json={"email": "partner@milo.example.com", "password": PASSWORD}
     )
     assert login.status_code == 200 and login.json()["role"] == "owner"
     dup = env.client.post(

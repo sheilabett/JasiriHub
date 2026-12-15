@@ -58,10 +58,17 @@ def verify_password(password: str, password_hash: str | None) -> bool:
         return False
 
 
-def password_problem(password: str, email: str = "") -> str | None:
-    """Return a human-readable reason the password is unacceptable, or None."""
-    if len(password) < 12:
-        return "Use at least 12 characters."
+def password_problem(password: str, email: str = "", *, strict: bool = False) -> str | None:
+    """Return a human-readable reason the password is unacceptable, or None.
+
+    Business users: at least 6 characters and one capital letter. Platform administrators (`strict`)
+    keep the 12-character rule, because they can create and suspend every business.
+    """
+    minimum = 12 if strict else 6
+    if len(password) < minimum:
+        return f"Use at least {minimum} characters."
+    if not strict and not any(c.isupper() for c in password):
+        return "Include at least one capital letter."
     if len(password) > 200:
         return "Password is too long."
     local = email.split("@")[0].lower()
@@ -70,6 +77,19 @@ def password_problem(password: str, email: str = "") -> str | None:
     if len(set(password)) < 5:
         return "Use a mix of different characters."
     return None
+
+
+INVITE_TTL_HOURS = 48
+
+
+def new_invite_token() -> tuple[str, str]:
+    """A single-use invitation token. Only its hash is stored, so the database never holds a usable link."""
+    token = secrets.token_urlsafe(32)
+    return token, hash_invite_token(token)
+
+
+def hash_invite_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def temporary_password(length: int = 16) -> str:

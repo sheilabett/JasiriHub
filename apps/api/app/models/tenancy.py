@@ -45,6 +45,9 @@ class User(Base):
     mfa_secret_enc: Mapped[str | None] = mapped_column(String(300), nullable=True)
     mfa_last_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(tz_datetime(), nullable=True)
+    phone_e164: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    invite_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    invite_expires_at: Mapped[datetime | None] = mapped_column(tz_datetime(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(tz_datetime(), default=utcnow)
 
 

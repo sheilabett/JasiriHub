@@ -98,6 +98,8 @@ PLATFORM_COLUMN_GRANTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "mfa_enabled",
             "mfa_secret_enc",
             "mfa_last_step",
+            "invite_token_hash",
+            "invite_expires_at",
         ),
     ),
     ("refresh_sessions", UPD, ("revoked_at",)),

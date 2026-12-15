@@ -43,9 +43,13 @@ Sessions last 20 minutes and a page reload signs you out. That is intentional.
 
 ## Everyday use
 
-- **New business:** Businesses, New business. Enter the name, a slug, the services, and the owner's name and
-  email. The owner's temporary password is shown **once**; give it to them securely. They must change it at
-  first sign-in.
+- **New business:** Businesses, New business. Enter the name, a slug, the services, the owner's name, email and
+  mobile number (with country code), and optionally the business's own phone and email. The console then shows
+  the owner's **one-time invitation link** (shown once). It is emailed automatically when email is set up (see
+  below); you can always copy it, or press **Send via WhatsApp** to open your own WhatsApp with the owner's number
+  and the message filled in. The owner opens the link, chooses their own password (at least 6 characters and one
+  capital letter) and signs in. The link works once and expires after 48 hours; **New invite link** on the
+  business page replaces it. No password is ever emailed or displayed for new owners.
 - **Change services:** open the business, tick or untick, Save. Takes effect on the owner's next request.
 - **Suspend:** signs everyone in that business out immediately and blocks sign-in until reactivated.
 - **Owner lost their phone or password:** open the business, Reset two-step verification or Reset password
@@ -64,3 +68,16 @@ Prints a new temporary password and clears your two-step verification, so you re
 
 Re-run `provision_platform_role.py` with a new `PLATFORM_DB_PASSWORD`, then update `PLATFORM_DATABASE_URL`
 on Render.
+
+## Emailing invitations (needs a verified domain)
+
+Set `RESEND_API_KEY` and `NOTIFY_EMAIL_FROM` on Render. Until a sending domain is verified in Resend, Resend only
+delivers to your own address, so the console reports "email not sent" and you share the link on WhatsApp instead.
+`DASHBOARD_URL` (default `https://sheilabett.github.io/JasiriHub/dashboard/`) sets where invitation links point;
+change it when you have a custom domain. Migration `0008` adds the owner phone and invitation columns: after
+`alembic upgrade head`, re-run `provision_platform_role.py` so the console role may issue new links.
+
+## Password rules
+
+Business users: at least 6 characters and one capital letter (and not their email name or a common password).
+Platform administrators keep the 12-character rule, because they can create and suspend every business.

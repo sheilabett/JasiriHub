@@ -12,6 +12,8 @@ import {
   Notice,
   PageHeader,
   TempPasswordPanel,
+  InvitePanel,
+  type InviteInfo,
   TextField,
 } from "../components/ui";
 import { ROLE_LABEL, formatDateTime } from "../format";
@@ -39,18 +41,33 @@ function AddOwnerDialog({
 }: {
   tenantId: string;
   onClose(): void;
-  onCreated(temp: Temp): void;
+  onCreated(invite: InviteInfo): void;
 }) {
   const { api } = usePlatform();
   const action = useAction();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const created = await action.run(() => api.addOwner(tenantId, { email: email.trim(), name: name.trim() }));
+    const created = await action.run(() =>
+      api.addOwner(tenantId, {
+        email: email.trim(),
+        name: name.trim(),
+        ...(phone.trim() ? { phone: phone.trim() } : {}),
+      }),
+    );
     if (created) {
-      onCreated({ email: created.user.email, password: created.temporary_password });
+      onCreated({
+        name: created.user.name,
+        email: created.user.email,
+        phone: created.user.phone,
+        url: created.invite.url,
+        message: created.invite.message,
+        emailStatus: created.invite.email_status,
+        expiresAt: created.invite.expires_at,
+      });
       onClose();
     }
   };
@@ -63,7 +80,10 @@ function AddOwnerDialog({
           error={fieldError(action.error, "name")} />
         <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
           error={fieldError(action.error, "email")} />
-        <p className="hint">They get a one-time temporary password and must choose their own at first sign-in.</p>
+        <TextField label="Mobile number" type="tel" value={phone} placeholder="+254712345678"
+          hint="With the country code." onChange={(e) => setPhone(e.target.value)}
+          error={fieldError(action.error, "phone")} />
+        <p className="hint">They get a one-time link to choose their own password.</p>
         <div className="row">
           <Button type="submit" busy={action.pending}>
             Add owner
@@ -85,6 +105,7 @@ export function BusinessDetailPage({ id }: { id: string }) {
   const [selected, setSelected] = useState<string[] | null>(null);
   const [pending, setPending] = useState<Pending>(null);
   const [temp, setTemp] = useState<Temp | null>(null);
+  const [invite, setInvite] = useState<InviteInfo | null>(null);
   const [addingOwner, setAddingOwner] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -124,6 +145,22 @@ export function BusinessDetailPage({ id }: { id: string }) {
     if (result) {
       setTemp({ email: user.email, password: result.temporary_password });
       setPending(null);
+      load.reload();
+    }
+  };
+  const resendInvite = async (user: TenantUserRow) => {
+    if (!tenant) return;
+    const result = await action.run(() => api.resendInvite(tenant.id, user.id));
+    if (result) {
+      setInvite({
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        url: result.invite.url,
+        message: result.invite.message,
+        emailStatus: result.invite.email_status,
+        expiresAt: result.invite.expires_at,
+      });
       load.reload();
     }
   };
@@ -183,6 +220,7 @@ export function BusinessDetailPage({ id }: { id: string }) {
         <Notice kind="warning">This business is suspended. Nobody in it can sign in until you reactivate it.</Notice>
       ) : null}
       {temp ? <TempPasswordPanel email={temp.email} password={temp.password} onDismiss={() => setTemp(null)} /> : null}
+      {invite ? <InvitePanel invite={invite} onDismiss={() => setInvite(null)} /> : null}
       <ErrorNotice error={pending || addingOwner ? null : action.error} />
 
       <section className="panel" aria-labelledby="profile-title">
@@ -281,6 +319,7 @@ export function BusinessDetailPage({ id }: { id: string }) {
                   <th scope="row">
                     {user.name}
                     <small className="block">{user.email}</small>
+                    {user.phone ? <small className="block">{user.phone}</small> : null}
                   </th>
                   <td>{ROLE_LABEL[user.role]}</td>
                   <td>
@@ -289,9 +328,14 @@ export function BusinessDetailPage({ id }: { id: string }) {
                     </Badge>
                   </td>
                   <td>{user.mfa_enabled ? "On" : "Off"}</td>
-                  <td>{user.must_change_password ? "Yes" : "No"}</td>
+                  <td>{user.invite_pending ? "Invited, not yet joined" : user.must_change_password ? "Yes" : "No"}</td>
                   <td>{formatDateTime(user.last_login_at)}</td>
                   <td className="actions">
+                    {user.invite_pending || !user.last_login_at ? (
+                      <Button variant="secondary" onClick={() => void resendInvite(user)}>
+                        New invite link
+                      </Button>
+                    ) : null}
                     <Button variant="secondary" onClick={() => setPending({ kind: "reset-password", user })}>
                       Reset password
                     </Button>
@@ -320,7 +364,7 @@ export function BusinessDetailPage({ id }: { id: string }) {
       </section>
 
       {addingOwner ? (
-        <AddOwnerDialog tenantId={tenant.id} onClose={() => setAddingOwner(false)} onCreated={(t) => { setTemp(t); load.reload(); }} />
+        <AddOwnerDialog tenantId={tenant.id} onClose={() => setAddingOwner(false)} onCreated={(i) => { setInvite(i); load.reload(); }} />
       ) : null}
 
       {pending?.kind === "suspend" ? (
