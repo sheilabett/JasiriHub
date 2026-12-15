@@ -181,6 +181,18 @@ git push -u origin main
 
 GitHub authentication is handled by your configured Git credential manager or GitHub CLI. Never put a personal access token in the remote URL or commit it to the repository.
 
+## 8. Deploy the API on Render (free plan)
+
+The repository includes `render.yaml`. One-time setup:
+
+1. In Render, choose **New > Blueprint**, connect `sheilabett/JasiriHub`, and approve the `jasirihub-api` service.
+2. When prompted for `DATABASE_URL`, paste the **limited `jasirihub_app`** connection string (never the admin one).
+3. After the first deploy, open `https://<your-service>.onrender.com/ready`; it should return `{"status":"ready","database":"ok"}`.
+4. In GitHub, set the repository variable `VITE_API_BASE_URL` to that URL (no trailing slash), then re-run **Deploy website to GitHub Pages**.
+5. Submit the website form and confirm the row appears (`python -m app.cli list`, or Supabase Table Editor).
+
+Free-plan notes: the service sleeps after about 15 idle minutes, so the first request can take up to a minute (the form tells visitors). This is fine for the website form but not for WhatsApp webhooks (Phase 3), which need an always-on paid instance. Migrations are run manually with the admin URL (`alembic upgrade head`).
+
 ## Phase 1 exit criteria
 
 - [ ] Website starts locally and is reviewed on desktop and mobile.

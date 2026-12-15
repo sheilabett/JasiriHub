@@ -42,8 +42,13 @@ function App() {
     }
 
     setFormState({ kind: "sending" });
+    // Free hosting can sleep; after a few seconds tell the visitor why it is slow.
+    const slowTimer = window.setTimeout(() => setFormState(state => (state.kind === "sending" ? { kind: "sending", slow: true } : state)), 5000);
+    const controller = new AbortController();
+    const abortTimer = window.setTimeout(() => controller.abort(), 90000);
     try {
       const response = await fetch(`${apiBaseUrl}/api/v1/enquiries`, {
+        signal: controller.signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -68,6 +73,9 @@ function App() {
       }
     } catch {
       setFormState({ kind: "error", message: "We could not reach the server. Please check your connection or contact us directly." });
+    } finally {
+      window.clearTimeout(slowTimer);
+      window.clearTimeout(abortTimer);
     }
   };
 
@@ -129,10 +137,11 @@ function App() {
   );
 }
 
-type FormState = { kind: "idle" } | { kind: "sending" } | { kind: "sent" } | { kind: "unavailable" } | { kind: "error"; message: string };
+type FormState = { kind: "idle" } | { kind: "sending"; slow?: boolean } | { kind: "sent" } | { kind: "unavailable" } | { kind: "error"; message: string };
 
 function FormStatus({ state, email, whatsappUrl }: { state: FormState; email?: string; whatsappUrl?: string }) {
   const direct = email || whatsappUrl ? <> You can also reach us {email ? <>at <a href={`mailto:${email}`}>{email}</a></> : null}{email && whatsappUrl ? " or " : null}{whatsappUrl ? <a href={whatsappUrl} target="_blank" rel="noreferrer">on WhatsApp</a> : null}.</> : null;
+  if (state.kind === "sending" && state.slow) return <p className="form-status" role="status">Still sending. Our server is waking up, which can take up to a minute the first time. Please keep this page open.</p>;
   if (state.kind === "sent") return <p className="form-status form-status-ok" role="status">Thank you. We have received your request and will get back to you soon.</p>;
   if (state.kind === "unavailable") return <p className="form-status form-status-error" role="alert">Online requests are not available yet.{direct ?? " Please check back soon."}</p>;
   if (state.kind === "error") return <p className="form-status form-status-error" role="alert">{state.message}{direct}</p>;
