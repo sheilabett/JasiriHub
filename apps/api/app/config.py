@@ -14,6 +14,10 @@ class Settings(BaseSettings):
     # Admin/owner connection used only by Alembic migrations and role provisioning.
     # Falls back to database_url when empty (e.g. local development).
     migration_database_url: str = ""
+    # Connection for the platform-admin web console, as the dedicated limited role jasirihub_platform
+    # (never the tenant-facing role and never the owner role). The console answers 503 until set.
+    platform_database_url: str = ""
+    platform_token_minutes: int = 20
     # Owner notification for new enquiries (Resend HTTPS API; SMTP is blocked on free hosts).
     resend_api_key: str = ""
     notify_email_to: str = ""

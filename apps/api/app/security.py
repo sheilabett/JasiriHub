@@ -100,6 +100,27 @@ def create_mfa_token(user_id: str, tenant_id: str) -> str:
     return jwt.encode(payload, _key(), algorithm="HS256")
 
 
+def create_platform_token(admin_id: str, scope: str) -> tuple[str, int]:
+    """Platform-admin access token. Its own type, so a tenant token can never be used on the console
+    and vice versa. Scope 'setup' only reaches password change and two-step enrolment; 'full' needs both."""
+    now = datetime.now(UTC)
+    ttl = settings.platform_token_minutes * 60
+    payload = {
+        "typ": "platform",
+        "sub": admin_id,
+        "scp": scope,
+        "iat": now,
+        "exp": now + timedelta(seconds=ttl),
+    }
+    return jwt.encode(payload, _key(), algorithm="HS256"), ttl
+
+
+def create_platform_mfa_token(admin_id: str) -> str:
+    now = datetime.now(UTC)
+    payload = {"typ": "platform_mfa", "sub": admin_id, "iat": now, "exp": now + timedelta(minutes=5)}
+    return jwt.encode(payload, _key(), algorithm="HS256")
+
+
 def decode_token(token: str, expected_type: str) -> dict | None:
     try:
         payload = jwt.decode(token, _key(), algorithms=["HS256"], options={"require": ["exp", "sub", "typ"]})

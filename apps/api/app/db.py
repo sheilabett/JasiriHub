@@ -33,6 +33,30 @@ def get_admin_engine() -> Engine:
     return create_engine(url, pool_pre_ping=True)
 
 
+@lru_cache
+def get_platform_engine() -> Engine:
+    """Engine for the platform-admin console: the dedicated limited platform role (see provisioning.py)."""
+    if not settings.platform_database_url:
+        raise RuntimeError("PLATFORM_DATABASE_URL is not configured")
+    kwargs: dict = {"pool_pre_ping": True}
+    if settings.platform_database_url.startswith("postgresql"):
+        kwargs["connect_args"] = {"prepare_threshold": None}
+    return create_engine(settings.platform_database_url, **kwargs)
+
+
+def get_platform_db() -> Iterator[Session]:
+    """Session for the platform console; 503 when the console has not been enabled."""
+    if not settings.platform_database_url:
+        from app.errors import ApiError
+
+        raise ApiError(503, "The platform console is not enabled on this server.", "platform_disabled")
+    session = sessionmaker(bind=get_platform_engine(), expire_on_commit=False)()
+    try:
+        yield session
+    finally:
+        session.close()
+
+
 def get_db() -> Iterator[Session]:
     """FastAPI dependency yielding a session; 503 when no database is configured."""
     if not settings.database_url:

@@ -9,7 +9,7 @@ from sqlalchemy import text
 from app import errors
 from app.config import settings
 from app.db import get_engine
-from app.routers import auth, business, catalogue, enquiries, webhooks, whatsapp
+from app.routers import auth, business, catalogue, enquiries, platform, webhooks, whatsapp
 
 logging.basicConfig(level=settings.log_level.upper())
 
@@ -64,13 +64,14 @@ async def security_headers(request, call_next):
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
-    if request.url.path.startswith("/api/v1/auth/"):
+    if request.url.path.startswith(("/api/v1/auth/", "/api/v1/platform/")):
         response.headers["Cache-Control"] = "no-store"  # tokens must never be cached
     return response
 
 
 app.include_router(enquiries.router)
 app.include_router(auth.router)
+app.include_router(platform.router)
 app.include_router(business.router)
 app.include_router(catalogue.router)
 app.include_router(webhooks.router)

@@ -8,6 +8,7 @@ row-level security enforced. The Postgres database is reset by the tests: never 
 import os
 from dataclasses import dataclass
 
+import pyotp
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
@@ -18,17 +19,19 @@ from sqlalchemy.pool import StaticPool
 
 from app import security
 from app.config import settings
-from app.db import Base, get_db, get_engine
+from app.db import Base, get_db, get_engine, get_platform_db, get_platform_engine
 from app.main import app
-from app.models import Membership, Tenant, TenantService, User
-from app.provisioning import ROLE, provision
+from app.models import Membership, PlatformAdmin, Tenant, TenantService, User
+from app.provisioning import PLATFORM_ROLE, ROLE, provision, provision_platform
 from app.ratelimit import enquiry_limiter
 from app.routers import auth as auth_router
+from app.routers import platform as auth_platform
 from app.service_catalog import PILOT_SERVICES
 from app.whatsapp import client as wa_client
 
 PG_ADMIN_URL = os.environ.get("TEST_PG_ADMIN_URL", "")
 PG_APP_PASSWORD = "test-only-app-role-password-0123456789"
+PG_PLATFORM_PASSWORD = "test-only-platform-role-password-0123456789"
 PASSWORD = "Correct-Horse-Battery-9"
 
 
@@ -37,9 +40,12 @@ def isolate_from_real_database(monkeypatch):
     """Tests must never touch a real database, whatever .env or the shell provides."""
     monkeypatch.setattr(settings, "database_url", "")
     monkeypatch.setattr(settings, "migration_database_url", "")
+    monkeypatch.setattr(settings, "platform_database_url", "")
     get_engine.cache_clear()
+    get_platform_engine.cache_clear()
     yield
     get_engine.cache_clear()
+    get_platform_engine.cache_clear()
 
 
 # ---- legacy fixtures for the enquiries tests (SQLite) ------------------------------------------
@@ -80,6 +86,7 @@ def pg_ready():
     cfg.set_main_option("sqlalchemy.url", PG_ADMIN_URL)
     command.upgrade(cfg, "head")
     provision(PG_ADMIN_URL, PG_APP_PASSWORD)
+    provision_platform(PG_ADMIN_URL, PG_PLATFORM_PASSWORD)
     admin.dispose()
     yield url
 
@@ -91,6 +98,7 @@ class Env:
     app_engine: object
     postgres: bool
     factory: sessionmaker | None = None  # app-role sessions, as the background worker uses them
+    platform_engine: object = None  # the platform-console role's engine
 
     def tenant(self, slug="shop-a", services=PILOT_SERVICES, status="active") -> str:
         with self.admin() as db:
@@ -125,6 +133,54 @@ class Env:
 
     def headers(self, email, password=PASSWORD) -> dict:
         return {"Authorization": f"Bearer {self.login(email, password)['access_token']}"}
+
+    def platform_admin(
+        self,
+        email="admin@jasiri.example.com",
+        password=PASSWORD,
+        mfa=True,
+        must_change=False,
+        status="active",
+    ) -> str | None:
+        """Create a platform administrator. Returns the TOTP secret when two-step verification is on."""
+        secret = security.new_totp_secret() if mfa else None
+        with self.admin() as db:
+            db.add(
+                PlatformAdmin(
+                    email=email,
+                    name="Platform Admin",
+                    password_hash=security.hash_password(password),
+                    must_change_password=must_change,
+                    mfa_enabled=mfa,
+                    mfa_secret_enc=security.encrypt_secret(secret) if secret else None,
+                    status=status,
+                )
+            )
+            db.commit()
+        return secret
+
+    def platform_login(self, email="admin@jasiri.example.com", password=PASSWORD, secret=None) -> dict:
+        """Sign in to the console, passing the second step with a fresh code when there is one."""
+        r = self.client.post("/api/v1/platform/auth/login", json={"email": email, "password": password})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        if body.get("mfa_required"):
+            assert secret, "admin has two-step verification: pass its secret"
+            with self.admin() as db:  # simulate time passing so the previous code is not a replay
+                db.query(PlatformAdmin).filter_by(email=email).update({"mfa_last_step": None})
+                db.commit()
+            r = self.client.post(
+                "/api/v1/platform/auth/mfa/verify",
+                json={"mfa_token": body["mfa_token"], "code": pyotp.TOTP(secret).now()},
+            )
+            assert r.status_code == 200, r.text
+            body = r.json()
+        return body
+
+    def platform_headers(self, email="admin@jasiri.example.com", secret=None, password=PASSWORD) -> dict:
+        body = self.platform_login(email, password, secret)
+        assert body["scope"] == "full", body
+        return {"Authorization": f"Bearer {body['access_token']}"}
 
     def rows(self, model, **filters):
         with self.admin() as db:
@@ -162,6 +218,12 @@ def env(request, monkeypatch, pg_ready):
         Base.metadata.create_all(admin_engine)
 
     factory = sessionmaker(bind=app_engine, expire_on_commit=False)
+    if postgres:
+        platform_url = make_url(PG_ADMIN_URL).set(username=PLATFORM_ROLE, password=PG_PLATFORM_PASSWORD)
+        platform_engine = create_engine(platform_url)
+    else:
+        platform_engine = app_engine
+    platform_factory = sessionmaker(bind=platform_engine, expire_on_commit=False)
 
     def override():
         session = factory()
@@ -170,17 +232,28 @@ def env(request, monkeypatch, pg_ready):
         finally:
             session.close()
 
+    def platform_override():
+        session = platform_factory()
+        try:
+            yield session
+        finally:
+            session.close()
+
     app.dependency_overrides[get_db] = override
+    app.dependency_overrides[get_platform_db] = platform_override
+    auth_platform.platform_limiter.reset()
     yield Env(
         TestClient(app),
         sessionmaker(bind=admin_engine, expire_on_commit=False),
         app_engine,
         postgres,
         factory,
+        platform_engine,
     )
     app.dependency_overrides.clear()
     if postgres:
         app_engine.dispose()
+        platform_engine.dispose()
         admin_engine.dispose()
 
 
